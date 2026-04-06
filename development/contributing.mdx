@@ -1,0 +1,139 @@
+---
+title: "Contributing"
+description: "How to report bugs, propose features, and submit pull requests to Notepad Next."
+---
+
+Contributions to Notepad Next are welcome. This page explains how to report issues, submit pull requests, and meet the project's code and licensing requirements.
+
+## Ways to contribute
+
+<CardGroup cols={2}>
+  <Card title="Report a bug" icon="bug" href="#reporting-bugs">
+    Open a structured bug report on GitHub Issues with reproduction steps and debug info.
+  </Card>
+  <Card title="Request a feature" icon="lightbulb" href="#requesting-features">
+    Open a feature request issue or start a discussion on GitHub Discussions.
+  </Card>
+  <Card title="Submit code" icon="code-pull-request" href="#pull-request-workflow">
+    Fork the repository, make your changes, and open a pull request against `master`.
+  </Card>
+  <Card title="Translate" icon="language" href="#translations">
+    Help translate Notepad Next into your language via Crowdin.
+  </Card>
+</CardGroup>
+
+## Reporting bugs
+
+Use the **Bug report** issue template on GitHub Issues. The template asks for:
+
+- **Operating System and Version** — e.g. Windows 11, Ubuntu 22.04, macOS Sonoma
+- **Distribution** — how you installed the application (installer, AppImage, Flatpak, Snap, DMG, etc.)
+- **Description** — a clear, concise description of the problem
+- **Steps to Reproduce** — exact numbered steps to trigger the issue
+- **Debug Information** — copy the output from **Help → Debug Info…** in the application
+- **Additional Details** — screenshots, log excerpts, or anything else relevant
+
+Before opening a new issue, search existing issues to avoid duplicates.
+
+<Note>
+  General questions about compiling or using Notepad Next are better suited for [GitHub Discussions](https://github.com/dail8859/NotepadNext/discussions) rather than the issue tracker.
+</Note>
+
+## Requesting features
+
+Open a **Feature request** issue using the template on GitHub Issues. Describe what you want to accomplish and why the current behaviour is limiting. Alternatively, start a conversation in [GitHub Discussions](https://github.com/dail8859/NotepadNext/discussions) before filing a formal issue.
+
+## Reporting security vulnerabilities
+
+<Note>
+  Do **not** report security vulnerabilities as public GitHub Issues. Use the private disclosure channel instead.
+
+  Report vulnerabilities via the [GitHub Security Advisories page](https://github.com/dail8859/NotepadNext/security/advisories/new). This keeps the details confidential until a fix is released.
+
+  Only the **latest release** of Notepad Next receives security patches. Older versions are not backported.
+</Note>
+
+## Pull request workflow
+
+<Steps>
+  <Step title="Fork the repository">
+    Click **Fork** on [github.com/dail8859/NotepadNext](https://github.com/dail8859/NotepadNext) to create your own copy under your GitHub account.
+  </Step>
+
+  <Step title="Create a topic branch">
+    Base your branch on `master` and give it a descriptive name:
+
+    ```bash
+    git clone https://github.com/<your-username>/NotepadNext.git
+    cd NotepadNext
+    git checkout -b fix/brace-match-crash
+    ```
+  </Step>
+
+  <Step title="Build and verify locally">
+    Follow the [Building from source](/development/building) guide to compile the project and confirm your changes build without errors on your platform.
+
+    The CI matrix tests Qt 6.5, 6.8, and 6.10 on Ubuntu, Windows, and macOS. Try to avoid using Qt APIs that were introduced after 6.5 unless the feature explicitly requires a newer version.
+  </Step>
+
+  <Step title="Make your changes">
+    Keep each commit focused on a single logical change. Write clear commit messages that describe *why* the change is needed, not just *what* changed.
+
+    See [Code style](#code-style) below for conventions to follow.
+  </Step>
+
+  <Step title="Open the pull request">
+    Push your branch to your fork and open a pull request against the `master` branch of `dail8859/NotepadNext`:
+
+    ```bash
+    git push -u origin fix/brace-match-crash
+    ```
+
+    In the PR description, explain what the change does and reference any related issues with `Fixes #<issue-number>` or `Closes #<issue-number>`.
+  </Step>
+
+  <Step title="Respond to review feedback">
+    Address review comments by pushing additional commits to the same branch. The PR updates automatically. Avoid force-pushing once a review has started, as it makes the diff harder to follow.
+  </Step>
+</Steps>
+
+## Code style
+
+Notepad Next is written in C++20 with Qt 6. Follow these conventions when submitting code:
+
+- **Standard:** C++20. The CMake build sets `CMAKE_CXX_STANDARD 20` and `CMAKE_CXX_EXTENSIONS OFF`.
+- **Qt conventions:** Use Qt types and patterns (signals/slots, `QObject` parent ownership, `Q_OBJECT` macro) where they fit naturally. Prefer Qt containers and string types in Qt-facing code.
+- **No compatibility shims:** Do not add workarounds for Qt versions older than 6.5. The project deliberately dropped support for older versions to keep the code clean.
+- **Formatting:** Match the surrounding code. There is no enforced clang-format config, so consistency with the existing style in the file you are editing is the guide.
+- **Decorator pattern:** New per-editor behaviours should be implemented as `EditorDecorator` subclasses in `src/decorators/`. See [Architecture](/development/architecture#decorator-pattern) for how decorators work.
+- **Signal-slot connections:** Prefer `QObject::connect` with the pointer-to-member syntax over string-based `SIGNAL`/`SLOT` macros.
+
+## Continuous integration
+
+GitHub Actions runs the CI pipeline automatically on every push to `master`, every tag, and every pull request. The matrix covers:
+
+| Platform | Qt versions tested |
+|----------|--------------------|
+| Ubuntu 24.04 | 6.5, 6.8, 6.10 |
+| Windows (latest) | 6.5, 6.8, 6.10 |
+| macOS (latest) | 6.5, 6.8, 6.10 |
+
+All three platforms must pass before a PR is considered ready to merge. If CI fails on your PR, check the **Actions** tab for the failing step and fix the issue before requesting re-review.
+
+On tagged releases, the workflow additionally builds the distributable artefacts (Windows installer + ZIP, Linux AppImage, macOS DMG) and drafts a GitHub release.
+
+## Translations
+
+Translations are managed through [Crowdin](https://crowdin.com/). The English source strings are in `i18n/NotepadNext_en.ts`. The `crowdin.yml` configuration maps this file to per-language `.ts` files using the pattern `NotepadNext_<language_code>.ts`.
+
+To contribute a translation, join the project on Crowdin and translate strings in the web UI. Do not edit `.ts` files in the repository directly — the Crowdin integration handles synchronisation.
+
+## License
+
+Notepad Next is released under the **GNU General Public License v3.0 (GPL-3.0)**. By submitting a pull request, you agree that your contribution will be licensed under GPL-3.0 and that you have the right to make that contribution.
+
+Contributions must be compatible with GPL-3.0. Do not introduce dependencies with licenses that are incompatible with GPL-3.0 (e.g. non-permissive proprietary licenses).
+
+<Info>
+  Copyright notices in source files read: *Copyright 2019-present Justin Dailey*. New files should include the standard GPL-3.0 header matching the existing files in the repository.
+</Info>

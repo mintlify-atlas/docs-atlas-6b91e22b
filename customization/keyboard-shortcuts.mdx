@@ -1,0 +1,194 @@
+---
+title: "Keyboard shortcuts"
+description: "Complete reference for Notepad Next's default keyboard shortcuts and instructions for customizing them."
+---
+
+All shortcuts listed here are the defaults compiled into the application via `MainWindow.ui`. Platform differences are noted where they apply.
+
+---
+
+## File operations
+
+| Action | Shortcut |
+|--------|----------|
+| New file | `Ctrl+N` |
+| Open file | `Ctrl+O` |
+| Save | `Ctrl+S` |
+| Save All | `Ctrl+Shift+S` |
+| Save As | `Ctrl+Alt+S` |
+| Close current file | `Ctrl+W` |
+| Close all files | `Ctrl+Shift+W` |
+| Restore recently closed file | `Ctrl+Shift+T` |
+| Print | `Ctrl+P` |
+| Exit | `Alt+F4` (Windows) / system quit shortcut (other platforms) |
+
+---
+
+## Editing
+
+| Action | Shortcut |
+|--------|----------|
+| Undo | `Ctrl+Z` |
+| Redo | `Ctrl+Y` |
+| Cut | `Ctrl+X` |
+| Copy | `Ctrl+C` |
+| Paste | `Ctrl+V` |
+| Delete | `Del` |
+| Select all | `Ctrl+A` |
+| Select next instance | `Ctrl+D` |
+| Join lines | `Ctrl+J` |
+| Duplicate current line | `Alt+Down` |
+| Move selected lines up | `Ctrl+Shift+Up` |
+| Move selected lines down | `Ctrl+Shift+Down` |
+| Toggle single-line comment | `Ctrl+/` |
+| Single-line comment | `Ctrl+K` |
+| Single-line uncomment | `Ctrl+Shift+K` |
+| Toggle overtype mode | `Ins` |
+
+---
+
+## Search and navigation
+
+| Action | Shortcut |
+|--------|----------|
+| Find | `Ctrl+F` |
+| Find next | `F3` |
+| Replace | `Ctrl+H` |
+| Quick find | `Ctrl+Alt+I` |
+| Go to line | `Ctrl+G` |
+
+<Note>
+  Find Previous has no default keyboard shortcut in the UI definition. It is accessible from the Find/Replace dialog.
+</Note>
+
+---
+
+## View and zoom
+
+| Action | Shortcut |
+|--------|----------|
+| Zoom in | `Ctrl++` |
+| Zoom out | `Ctrl+-` |
+| Reset zoom | `Ctrl+0` |
+| Full screen | `F11` |
+
+View toggles for Show Whitespace, Show End of Line, Show Wrap Symbol, Show Indent Guide, and Word Wrap are accessible from the **View** menu but do not have default keyboard shortcuts assigned in the UI definition.
+
+---
+
+## Tabs and navigation
+
+| Action | Shortcut |
+|--------|----------|
+| Next tab | `Ctrl+Tab` |
+| Previous tab | `Ctrl+Shift+Tab` |
+
+---
+
+## Bookmarks
+
+| Action | Shortcut |
+|--------|----------|
+| Toggle bookmark | `Ctrl+F2` |
+| Next bookmark | `F2` |
+| Previous bookmark | `Shift+F2` |
+
+---
+
+## Code folding
+
+Fold and unfold commands use `Alt` plus a digit for levels 1–9, and `Alt+0` for fold/unfold all.
+
+| Action | Shortcut |
+|--------|----------|
+| Fold all | `Alt+0` |
+| Unfold all | `Alt+Shift+0` |
+| Fold level 1 | `Alt+1` |
+| Unfold level 1 | `Alt+Shift+1` |
+| Fold level 2 | `Alt+2` |
+| Unfold level 2 | `Alt+Shift+2` |
+| Fold level 3–9 | `Alt+3` – `Alt+9` |
+| Unfold level 3–9 | `Alt+Shift+3` – `Alt+Shift+9` |
+
+---
+
+## Macros
+
+| Action | Shortcut |
+|--------|----------|
+| Macro playback | `Ctrl+Shift+P` |
+
+Start/stop macro recording and other macro actions are accessible from the **Macro** menu.
+
+---
+
+## Search results panel
+
+| Action | Shortcut |
+|--------|----------|
+| Toggle Search Results dock | `F7` |
+
+---
+
+## Customizing shortcuts
+
+Notepad Next supports overriding any default shortcut via the application settings file under the `[Shortcuts]` group. The `applyCustomShortcuts()` function in `MainWindow` reads this group at startup and replaces the compiled-in shortcuts with whatever you specify.
+
+### How it works
+
+Each entry in `[Shortcuts]` maps an action name (without the `action` prefix) to a list of key sequence strings. For example, to rebind Find Next from `F3` to `Ctrl+F3`:
+
+<Tabs>
+  <Tab title="Windows (registry/INI)">
+    On Windows, Qt stores settings in the registry or an INI file depending on how the application was configured. To edit the INI file directly, find it in the application's config directory.
+
+    ```ini
+    [Shortcuts]
+    FindNext=Ctrl+F3
+    ```
+  </Tab>
+  <Tab title="Linux (INI file)">
+    On Linux, Qt typically writes to `~/.config/<OrgName>/<AppName>.ini` or the XDG config directory.
+
+    ```ini
+    [Shortcuts]
+    FindNext=Ctrl+F3
+    Save=Ctrl+S, Ctrl+W
+    ```
+
+    Multiple shortcuts for one action are comma-separated.
+  </Tab>
+  <Tab title="macOS (plist)">
+    On macOS, Qt stores settings in `~/Library/Preferences/<bundle-id>.plist`. You can edit this using `defaults write` or a plist editor.
+  </Tab>
+</Tabs>
+
+### Action names
+
+The action name used in the `[Shortcuts]` group is the Qt object name of the `QAction` with the leading `action` stripped. The table below maps common actions to their names:
+
+| Action | Settings key |
+|--------|-------------|
+| New file | `New` |
+| Open file | `Open` |
+| Save | `Save` |
+| Save All | `SaveAll` |
+| Save As | `SaveAs` |
+| Close | `Close` |
+| Find | `Find` |
+| Find Next | `FindNext` |
+| Find Previous | `FindPrevious` |
+| Replace | `Replace` |
+| Go to Line | `GoToLine` |
+| Undo | `Undo` |
+| Redo | `Redo` |
+| Select All | `SelectAll` |
+| Toggle comment | `ToggleSingleLineComment` |
+| Next Tab | `NextTab` |
+| Previous Tab | `PreviousTab` |
+| Toggle Bookmark | `ToggleBookmark` |
+| Full Screen | `FullScreen` |
+
+<Warning>
+  If you specify an invalid key sequence string or an unrecognized action name, Notepad Next logs a warning and silently skips that entry. Check the debug log (accessible via **View → Debug Log**) if a custom shortcut does not take effect.
+</Warning>

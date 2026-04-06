@@ -1,0 +1,104 @@
+---
+title: "Getting started"
+description: "Learn how to open files, navigate tabs, edit text, and save your work in Notepad Next."
+---
+
+This guide walks you through the basics of using Notepad Next for the first time.
+
+## First steps
+
+<Steps>
+  <Step title="Launch Notepad Next">
+    Open Notepad Next from your application launcher, Start menu, or by running `NotepadNext` from the command line. The editor opens with a single empty untitled document ready for editing.
+  </Step>
+  <Step title="Open a file">
+    You can open files in three ways:
+
+    - **Drag and drop**: drag one or more files from your file manager onto the Notepad Next window.
+    - **File menu**: choose **File → Open** (`Ctrl+O`) and select a file in the dialog.
+    - **Command line**: pass one or more file paths as arguments when launching the application.
+
+    Each file opens in its own tab.
+  </Step>
+  <Step title="Edit your file">
+    Click in the editor area and start typing. Standard editing shortcuts apply:
+
+    | Action | Shortcut |
+    |--------|----------|
+    | Undo | `Ctrl+Z` |
+    | Redo | `Ctrl+Y` |
+    | Cut | `Ctrl+X` |
+    | Copy | `Ctrl+C` |
+    | Paste | `Ctrl+V` |
+    | Select all | `Ctrl+A` |
+  </Step>
+  <Step title="Save your file">
+    Save your changes with one of the following options:
+
+    - **Save** (`Ctrl+S`): saves the current file, prompting for a path if the file is new.
+    - **Save As** (`Ctrl+Alt+S`): saves the current file under a new name or location.
+    - **Save a Copy As**: saves a copy to a new path without changing the current file.
+    - **Save All** (`Ctrl+Shift+S`): saves all open files that have unsaved changes.
+  </Step>
+  <Step title="Close files and exit">
+    - **Close** (`Ctrl+W`): closes the current tab. If the file has unsaved changes, you are prompted to save.
+    - **Close All** (`Ctrl+Shift+W`): closes all open tabs.
+    - **File → Exit**: exits the application. Unsaved files are flagged before closing.
+  </Step>
+</Steps>
+
+## Working with tabs
+
+Each open file appears as a tab at the top of the editor. Click any tab to switch to that file. You can also use `Ctrl+Tab` and `Ctrl+Shift+Tab` to move between tabs.
+
+Right-clicking a tab shows additional options, including:
+
+- **Close All Except Active**: closes every tab except the one you right-clicked.
+- **Close All to the Left / Right**: closes all tabs to one side of the current tab.
+- **Move to Trash**: moves the file to the system trash and closes the tab.
+- **Rename**: renames the file on disk.
+
+<Tip>
+  To reopen the most recently closed file, use **File → Recent Files → Restore Recently Closed File** (`Ctrl+Shift+T`).
+</Tip>
+
+## Language detection
+
+When you open a file, Notepad Next automatically detects the programming or markup language from the file extension and, when needed, from the file contents. Syntax highlighting is applied immediately.
+
+To change the language for a file, open the **Language** menu and select the desired language. This overrides automatic detection for the current session.
+
+<Note>
+  Detection runs in two stages: first by extension, then by file contents. This means even files without a conventional extension can receive correct syntax highlighting if the contents match a known language pattern.
+</Note>
+
+## Understanding the status bar
+
+The status bar at the bottom of the window shows context for the active editor:
+
+- **Line and column**: the current cursor position, updated as you move the caret.
+- **EOL mode**: the end-of-line format in use — Windows (`CR LF`), Unix (`LF`), or Macintosh (`CR`). Click this area or use **Edit → EOL Conversion** to change the mode.
+- **Encoding**: the character encoding of the file.
+- **Language**: the name of the currently active syntax language.
+
+## Searching and replacing text
+
+Open the find and replace dialog with `Ctrl+F` (find) or `Ctrl+H` (replace). For a lightweight search bar without a dialog, use **Quick Find** (`Ctrl+Alt+I`).
+
+To jump directly to a line number, use **Search → Go to Line** (`Ctrl+G`).
+
+<Tip>
+  Use **Search → Find in Files** to search across multiple files in a directory. Results appear in the **Search Results** panel at the bottom of the window.
+</Tip>
+
+## Folder workspace
+
+To browse files in a directory, use **File → Open Folder as Workspace**. A panel opens on the side showing the folder tree. Click any file to open it in a new tab.
+
+## Session restore
+
+Notepad Next automatically saves your session — the set of open files, including unsaved buffers — when you exit. The next time you launch the application, your previous files are restored.
+
+<Note>
+  Session restore includes unsaved files. If you close Notepad Next with an unsaved new document, its contents are preserved and reloaded on the next launch.
+</Note>

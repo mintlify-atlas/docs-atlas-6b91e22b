@@ -1,0 +1,135 @@
+---
+title: "Session management"
+description: "How Notepad Next saves and restores open files, cursor positions, and view state between application sessions."
+---
+
+Notepad Next automatically saves the set of open documents and their editor state when the application exits, and restores them on the next launch. This behaviour is controlled by `SessionManager` and three configurable preference flags.
+
+## What a session contains
+
+A session records one entry per open editor. The information stored per file depends on the file type:
+
+<CardGroup cols={2}>
+  <Card title="Saved files" icon="file-check">
+    Documents that exist on disk and have been saved at least once. The session stores the absolute file path plus the editor view details (scroll position, caret position).
+  </Card>
+  <Card title="Unsaved files" icon="file-pen">
+    Documents with unsaved changes (modified since last save). The session can optionally copy the current buffer content into the session directory so it can be restored even though the file was never written to a permanent location.
+  </Card>
+  <Card title="Temporary files" icon="file-clock">
+    New untitled documents that have never been saved to disk. Like unsaved files, their content can be copied to the session directory on save if the option is enabled.
+  </Card>
+  <Card title="View details" icon="eye">
+    For every file type, `storeEditorViewDetails()` / `loadEditorViewDetails()` captures and restores the first visible line (scroll position) and caret position so you return to the exact place you left off.
+  </Card>
+</CardGroup>
+
+## File type flags
+
+`SessionManager` uses a bitmask of `SessionFileType` flags to decide which documents qualify for inclusion:
+
+```cpp
+enum SessionFileType {
+    None        = 0,
+    SavedFile   = 1,   // files with an on-disk path
+    UnsavedFile = 2,   // modified files not yet saved
+    TempFile    = 4,   // brand-new untitled documents
+};
+```
+
+The active set of flags is determined at runtime by reading the three preference settings and combining the flags:
+
+```cpp
+if (settings->restorePreviousSession()) fileTypes |= SavedFile;
+if (settings->restoreUnsavedFiles())    fileTypes |= UnsavedFile;
+if (settings->restoreTempFiles())       fileTypes |= TempFile;
+```
+
+`willFileGetStoredInSession(editor)` checks whether a specific open editor matches any of the active flags before including it in the save.
+
+<Note>
+  **Unsaved and temporary files are not included by default.** To preserve work-in-progress documents and new untitled tabs across restarts, enable **Restore unsaved files** and **Restore temporary files** in **Settings → Preferences**.
+</Note>
+
+## Preference settings
+
+Open **Settings → Preferences** to control session behaviour:
+
+| Setting | Key | Default | Effect |
+|---|---|---|---|
+| Restore previous session | `RestorePreviousSession` | off | On startup, re-open all documents that were open when the application last closed. |
+| Restore unsaved files | `RestoreUnsavedFiles` | off | Include files with unsaved modifications in the session. Their buffer is saved to the session directory. |
+| Restore temporary files | `RestoreTempFiles` | off | Include new untitled documents in the session. Their content is saved to the session directory. |
+
+When `RestorePreviousSession` is enabled, `SessionManager::loadSession()` is called during application initialisation before the window is shown.
+
+## Auto-save timer
+
+`NotepadNextApplication` contains a `QTimer autoSaveTimer` that periodically calls `saveSession()`. This means the session is written to disk not only on exit but also at regular intervals while the application is running, reducing the risk of losing state after a crash.
+
+The session is also written when the application is about to quit (`aboutToQuit` signal → `saveSettings()`).
+
+## Session storage
+
+Sessions are stored in the user's application data directory under a session-specific subdirectory managed by `sessionDirectory()`. For unsaved and temporary files, `saveIntoSessionDirectory()` copies the current buffer content to a file in that directory; the session settings record the mapping from the original document identity to the stored file name. On load, `loadUnsavedFileDetails()` and `loadTempFile()` read back the stored content and re-open the document.
+
+The settings themselves are stored as a `QSettings` INI-style file alongside the content files.
+
+## Saving and loading a session manually
+
+While the session is saved and loaded automatically, the underlying API is:
+
+```cpp
+sessionManager->saveSession(window);   // write current state to disk
+sessionManager->loadSession(window);   // restore previously saved state
+sessionManager->clear();               // delete stored session data
+```
+
+These are called by the application at startup and shutdown. There is no built-in UI for manually triggering a save outside of those lifecycle points.
+
+## Folder as Workspace
+
+The `FolderAsWorkspaceDock` panel (`src/docks/FolderAsWorkspaceDock.h`) provides a file-browser sidebar that displays a directory tree rooted at a chosen folder. Double-clicking a file in the tree opens it in a new editor tab.
+
+To open a folder as a workspace:
+
+<Steps>
+  <Step title="From the menu">
+    Go to **View → Folder as Workspace** and select a directory, or drag a folder onto the application window.
+  </Step>
+  <Step title="From the command line">
+    Launch Notepad Next with the `--workspace <path>` argument:
+
+    ```bash
+    NotepadNext --workspace /path/to/project
+    ```
+  </Step>
+</Steps>
+
+The last open workspace path is stored in the window state and restored when the session is loaded, so the sidebar re-opens on the same directory automatically.
+
+<Tip>
+  The Folder as Workspace panel is especially useful when working on a project with many related files. Use it alongside session restore so your entire working context — open files, cursor positions, and the project tree — is available immediately when you relaunch the application.
+</Tip>
+
+## Startup sequence
+
+The following summarises what happens when Notepad Next starts with session restore enabled:
+
+<Steps>
+  <Step title="Load preferences">
+    `ApplicationSettings` is read to determine which `SessionFileType` flags are active.
+  </Step>
+  <Step title="Load session">
+    `SessionManager::loadSession()` reads the stored settings file. For each entry it calls `loadFileDetails()`, `loadUnsavedFileDetails()`, or `loadTempFile()` depending on the recorded type, then calls `loadEditorViewDetails()` to restore the scroll and caret position.
+  </Step>
+  <Step title="Open command-line files">
+    Any files passed on the command line are opened after the session is restored. If a `-n <line>` argument is given, the first command-line file is scrolled to that line number.
+  </Step>
+  <Step title="Restore workspace">
+    If a `--workspace` argument is present (or a workspace path was saved in window state), the `FolderAsWorkspaceDock` is pointed at that directory.
+  </Step>
+  <Step title="Show window">
+    The main window is shown with all restored editors active.
+  </Step>
+</Steps>

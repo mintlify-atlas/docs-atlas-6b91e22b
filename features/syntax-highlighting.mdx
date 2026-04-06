@@ -1,0 +1,258 @@
+---
+title: "Syntax highlighting"
+description: "How Notepad Next detects languages and applies syntax highlighting using Scintilla lexers and Lua-defined style rules."
+---
+
+Notepad Next uses [Scintilla](https://www.scintilla.org/) as its editor component and [Lexilla](https://www.scintilla.org/Lexilla.html) for lexing. Every supported language has a Lua definition file in `src/languages/` that configures the lexer, keyword sets, styles, tab settings, and first-line detection patterns. The entry point `src/scripts/init.lua` loads all definitions into the global `languages` table and exports helper functions called by the C++ application.
+
+## Language detection
+
+When a file is opened, the application runs two detection passes in order:
+
+<Steps>
+  <Step title="Extension matching">
+    The file's extension is compared against the `extensions` list in each language definition. For example, `.py` and `.pyw` map to Python; `.sh`, `.bash`, `.bsh`, `.csh`, `.profile`, and `.bashrc` all map to bash. If a match is found, that language is applied immediately.
+  </Step>
+  <Step title="First-line pattern matching">
+    If the extension is unrecognised (or the file has no extension), the first 64 bytes of the document are tested against each language's `first_line` patterns — a list of Lua patterns. For example, `^#!.*python` activates Python, `^#!.*bash` activates bash, and `^#!.*perl` activates Perl. If a pattern matches, that language is used. Otherwise, the document is treated as plain **Text**.
+  </Step>
+  <Step title="Manual override via the Language menu">
+    Any open document's language can be changed at any time from the **Language** menu. Choosing a language calls `SetLanguage()` in Lua, which applies the lexer, keywords, styles, tab settings, and fold margin for that definition.
+  </Step>
+</Steps>
+
+<Note>
+  Language detection is re-run automatically when you save an untitled document to a path with a recognised extension.
+</Note>
+
+## How styles are applied
+
+Each language definition contains a `styles` table. When `SetStyle()` runs, it iterates those entries and writes to Scintilla's per-style properties:
+
+```lua
+editor.StyleFore[style.id] = style.fgColor   -- foreground colour
+editor.StyleBack[style.id] = style.bgColor   -- background colour
+
+-- fontStyle bits: 1=bold, 2=italic, 4=underline, 8=EOL-filled
+editor.StyleBold[style.id]      = (style.fontStyle & 1 == 1)
+editor.StyleItalic[style.id]    = (style.fontStyle & 2 == 2)
+editor.StyleUnderline[style.id] = (style.fontStyle & 4 == 4)
+editor.StyleEOLFilled[style.id] = (style.fontStyle & 8 == 8)
+```
+
+Colours are stored as BGR in the Lua sources and converted via the `rgb()` helper before being assigned.
+
+### Keyword sets
+
+Each language can define multiple keyword lists, indexed from `0`. Scintilla passes these to the lexer to tokenise reserved words, built-ins, attributes, and so on:
+
+```lua
+-- Python example
+L.keywords = {
+    [0] = "and as assert async await break class ...",
+    [1] = "ArithmeticError AssertionError ... abs all any ...",
+}
+```
+
+### Fold margin
+
+`SetLanguage()` enables code folding globally (`fold = "1"`) and hides blank lines from folded regions (`fold.compact = "0"`). Languages can opt out of the fold margin by setting `disableFoldMargin = true` in their definition, which collapses the margin width to zero.
+
+### Tab settings
+
+Each definition can specify `tabSize` (default: `4`) and `tabSettings` (`"tabs"` or `"spaces"`). These are applied unless the user has already overridden them via EditorConfig.
+
+## Editor decorators
+
+### Brace matching
+
+The `BraceMatch` decorator (`src/decorators/BraceMatch.h`) reacts to every cursor-move notification. When the caret sits beside a bracket character (`(`, `)`, `[`, `]`, `{`, `}`), Scintilla's built-in `BraceMatch` message finds the corresponding bracket and highlights both characters using the `BRACELIGHT` style. If no matching bracket exists, the `BRACEBAD` style is applied instead, giving a visual error cue.
+
+### Smart highlighting
+
+The `SmartHighlighter` decorator (`src/decorators/SmartHighlighter.h`) watches for selection-change events via `highlightCurrentView()`. When the user selects a word (or double-clicks to select), all other occurrences of that exact word in the visible portion of the document are marked with a Scintilla indicator, making repetitions easy to spot without running an explicit search.
+
+### URL detection and highlighting
+
+The `URLFinder` decorator (`src/decorators/URLFinder.h`) scans document text using a debounced timer and marks detected URLs with a Scintilla indicator. The indicator renders as an underline, visually distinguishing links from surrounding text. Two additional methods are exposed:
+
+- `isURL(position)` — returns `true` if the character at `position` is inside a detected URL.
+- `copyURLToClipboard(position)` — extracts and copies the full URL at `position` to the clipboard.
+
+URL highlighting can be toggled in **Settings → Preferences** via the `URLHighlighting` application setting.
+
+## Supported languages
+
+The full set of 87 language definitions registered in `init.lua` is listed below, grouped by category.
+
+<AccordionGroup>
+  <Accordion title="Web and markup">
+    | Language | Key in `languages` table |
+    |---|---|
+    | HTML | `HTML` |
+    | XML | `XML` |
+    | CSS | `CSS` |
+    | SCSS | `SCSS` |
+    | Less | `Less` |
+    | JSON | `JSON` |
+    | Markdown | `Markdown` |
+    | PHP | `PHP` |
+    | ASP | `asp` |
+    | JavaScript | `JavaScript` |
+    | CoffeeScript | `CoffeeScript` |
+  </Accordion>
+
+  <Accordion title="Systems and compiled languages">
+    | Language | Key |
+    |---|---|
+    | C | `C` |
+    | C++ | `C++` |
+    | C# | `C#` |
+    | Objective-C | `Objective-C` |
+    | D | `D` |
+    | Go | `Go` |
+    | Rust | `Rust` |
+    | Swift | `Swift` |
+    | Java | `Java` |
+    | Pascal | `Pascal` |
+    | ADA | `ADA` |
+    | COBOL | `COBOL` |
+    | Fortran (free form) | `Fortran (free form)` |
+    | Fortran (fixed form) | `Fortran (fixed form)` |
+    | Haskell | `Haskell` |
+    | Caml | `Caml` |
+    | Erlang | `Erlang` |
+    | Assembly | `Assembly` |
+  </Accordion>
+
+  <Accordion title="Scripting languages">
+    | Language | Key |
+    |---|---|
+    | Python | `Python` |
+    | Ruby | `Ruby` |
+    | Perl | `Perl` |
+    | Lua | `Lua` |
+    | Bash / Shell | `bash` |
+    | Batch | `Batch` |
+    | PowerShell | `PowerShell` |
+    | TCL | `TCL` |
+    | AutoIt | `autoIt` |
+    | AviSynth | `AviSynth` |
+    | ActionScript | `ActionScript` |
+  </Accordion>
+
+  <Accordion title="BASIC dialects">
+    | Language | Key |
+    |---|---|
+    | VB / VBS | `VB / VBS` |
+    | BlitzBasic | `BlitzBasic` |
+    | FreeBasic | `FreeBasic` |
+    | PureBasic | `PureBasic` |
+  </Accordion>
+
+  <Accordion title="Database and query">
+    | Language | Key |
+    |---|---|
+    | SQL | `SQL` |
+  </Accordion>
+
+  <Accordion title="Scientific and simulation">
+    | Language | Key |
+    |---|---|
+    | Spice | `spice` |
+    | Abaqus | `Abaqus` |
+    | Csound | `Csound` |
+    | Matlab | `Matlab` |
+    | R | `R` |
+  </Accordion>
+
+  <Accordion title="Build, configuration, and data">
+    | Language | Key |
+    |---|---|
+    | CMakeFile | `CMakeFile` |
+    | Makefile | `Makefile` |
+    | ini file | `ini file` |
+    | Properties file | `Properties file` |
+    | YAML | `YAML` |
+    | Registry | `registry` |
+    | RC (Windows resources) | `RC` |
+    | InnoSetup | `InnoSetup` |
+    | NSIS | `NSIS` |
+    | Nix | `Nix` |
+    | extended crontab | `extended crontab` |
+  </Accordion>
+
+  <Accordion title="Hardware description and embedded">
+    | Language | Key |
+    |---|---|
+    | Verilog | `Verilog` |
+    | VHDL | `VHDL` |
+    | ASN.1 | `ASN.1` |
+    | Intel HEX | `Intel HEX` |
+    | S-Record | `S-Record` |
+    | Tektronix extended HEX | `Tektronix extended HEX` |
+    | MMIXAL | `MMIXAL` |
+  </Accordion>
+
+  <Accordion title="Functional and logic languages">
+    | Language | Key |
+    |---|---|
+    | LISP | `LISP` |
+    | Scheme | `Scheme` |
+    | Smalltalk | `Smalltalk` |
+    | Forth | `Forth` |
+    | REBOL | `REBOL` |
+    | Visual Prolog | `Visual Prolog` |
+    | Nimrod | `Nimrod` |
+    | Postscript | `Postscript` |
+  </Accordion>
+
+  <Accordion title="Document and typesetting">
+    | Language | Key |
+    |---|---|
+    | LaTeX | `LaTeX` |
+    | TeX | `TeX` |
+    | txt2tags | `txt2tags` |
+    | DIFF | `DIFF` |
+    | Dos Style (NFO/ANSI) | `Dos Style` |
+  </Accordion>
+
+  <Accordion title="Specialised and enterprise">
+    | Language | Key |
+    |---|---|
+    | BaanC | `BaanC` |
+    | ESCRIPT | `ESCRIPT` |
+    | GUI4CLI | `GUI4CLI` |
+    | KiXtart | `KiXtart` |
+    | OScript | `OScript` |
+  </Accordion>
+
+  <Accordion title="Plain text">
+    | Language | Key |
+    |---|---|
+    | Text | `Text` |
+  </Accordion>
+</AccordionGroup>
+
+## Adding or modifying a language
+
+Language definitions live in `src/languages/<name>.lua`. Each file returns a table with the following fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `lexer` | string | Lexilla lexer name (e.g., `"python"`, `"cpp"`) |
+| `extensions` | array | File extensions without the leading dot |
+| `first_line` | array | Lua patterns matched against the first 64 bytes |
+| `keywords` | table | Numeric-keyed lists of space-separated keywords |
+| `styles` | table | Named entries with `id`, `fgColor`, `bgColor`, and optional `fontStyle` |
+| `tabSize` | number | Default tab width (default: `4`) |
+| `tabSettings` | string | `"tabs"` or `"spaces"` |
+| `disableFoldMargin` | boolean | Set to `true` to hide the fold margin |
+| `singleLineComment` | string | Prefix used when toggling line comments |
+| `additionalLanguages` | array | Names of other language tables whose styles are merged in |
+
+After creating or editing a file, register it in `init.lua`:
+
+```lua
+languages["MyLanguage"] = require("mylanguage")
+```

@@ -1,0 +1,282 @@
+---
+title: "Building from source"
+description: "How to compile Notepad Next on Windows, Linux, and macOS using CMake and Qt 6."
+---
+
+Notepad Next uses CMake as its build system and Qt 6 for its UI framework. The same source tree builds on all three major platforms.
+
+## Prerequisites
+
+| Requirement | Minimum version | Notes |
+|-------------|----------------|-------|
+| CMake | 3.21 | Required by the root `CMakeLists.txt` |
+| Qt | 6.5 | Qt 6.8 and 6.10 are also tested in CI |
+| C++ compiler | C++20-capable | MSVC 2019+, GCC, or Clang |
+| Git | Any recent version | For cloning the repository and CPM package caching |
+
+<Info>
+  Qt 6.5 is the recommended version. Older versions of Qt 6 may work but are not tested. Qt 5 is not supported.
+</Info>
+
+## Platform-specific instructions
+
+<Tabs>
+  <Tab title="Windows">
+    The recommended approach on Windows is to use Visual Studio 2022 as the compiler and Qt Creator as the IDE.
+
+    <Steps>
+      <Step title="Install Visual Studio 2022">
+        1. Download the [Visual Studio 2022 Community](https://visualstudio.microsoft.com/) installer (free for open-source development).
+        2. Run the installer.
+        3. Select the **Desktop development with C++** workload.
+        4. Complete the installation.
+
+        <Note>Other editions of Visual Studio 2022 (Professional, Enterprise) work equally well if you already have them installed.</Note>
+      </Step>
+
+      <Step title="Install Qt 6.5">
+        1. Download the [Qt online installer](https://www.qt.io/download-qt-installer).
+        2. Run the installer and sign in or create a Qt account.
+        3. Choose **Custom installation**.
+        4. Under **Qt 6.5** (or your preferred Qt 6.x version), select:
+           - **MSVC 2019 64-bit** — the prebuilt Qt libraries for the MSVC toolchain
+           - **Qt 5 Compatibility Module** — required for Qt 5-era APIs still used by some dependencies
+        5. Under **Developer and Design Tools**, also select:
+           - **Qt Creator CDB Debugger Support** — enables the CDB debugger in Qt Creator
+           - **Debugging Tools for Windows** — required for the CDB debugger
+        6. Complete the installation.
+      </Step>
+
+      <Step title="Clone the repository">
+        Open a command prompt, PowerShell, or Git Bash and run:
+
+        ```bash
+        git clone https://github.com/dail8859/NotepadNext.git
+        ```
+
+        <Tip>Third-party dependencies are fetched automatically at configure time via [CPM.cmake](https://github.com/cpm-cmake/CPM.cmake). No manual submodule initialisation is needed.</Tip>
+      </Step>
+
+      <Step title="Open and configure the project in Qt Creator">
+        1. Launch Qt Creator.
+        2. Go to **File → Open File or Project** and select the root `CMakeLists.txt` inside the cloned folder.
+        3. Qt Creator will prompt you to configure the project. Select the **Desktop Qt 6.5 MSVC2019 64bit** kit (or whichever Qt version you installed).
+        4. Click **Configure Project**.
+      </Step>
+
+      <Step title="Build and run">
+        Press **Ctrl+R** to build and launch Notepad Next. Qt Creator compiles the project and starts the application automatically on success.
+      </Step>
+    </Steps>
+
+    ### Security compiler flags (MSVC)
+
+    The CMake build automatically adds the following hardening flags when compiling with MSVC:
+
+    ```cmake
+    add_compile_options(/guard:cf)
+    add_link_options(/guard:cf)
+    ```
+
+    `/guard:cf` enables Control Flow Guard, a Windows security mitigation that validates indirect call targets at runtime.
+
+    ### Packaging (optional)
+
+    The CI workflow builds additional Windows targets. You can reproduce them locally:
+
+    ```bash
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --target package zip installer --parallel
+    ```
+
+    This produces a portable ZIP archive and an NSIS installer (requires [NSIS 3.x](https://nsis.sourceforge.io/) to be installed).
+  </Tab>
+
+  <Tab title="Linux">
+    The recommended distribution format on Linux is an AppImage. The build requires a few platform-specific libraries for xcb and printing support.
+
+    <Steps>
+      <Step title="Install system dependencies">
+        On Ubuntu / Debian:
+
+        ```bash
+        sudo apt-get update
+        sudo apt-get install \
+          cmake ninja-build \
+          libxkbcommon-dev libxkbcommon-x11-0 \
+          libxcb-cursor-dev libcups2-dev \
+          fuse
+        ```
+
+        On Fedora / RHEL-based distributions, use the equivalent `dnf` packages. The key libraries are `libxkbcommon`, `libxcb-cursor`, and `cups-libs`.
+      </Step>
+
+      <Step title="Install Qt 6">
+        **Option A — Qt online installer (recommended for the exact 6.5 release):**
+
+        Download and run the [Qt online installer](https://www.qt.io/download-qt-installer). Select **Qt 6.5**, the **gcc 64-bit** component, and the **Qt 5 Compatibility Module**.
+
+        **Option B — distribution packages:**
+
+        ```bash
+        # Ubuntu 24.04
+        sudo apt-get install qt6-base-dev qt6-tools-dev libqt6core5compat6-dev
+        ```
+
+        <Warning>Distribution-packaged Qt versions may differ from the tested 6.5 / 6.8 / 6.10 releases. Prefer the Qt installer for reproducible builds.</Warning>
+      </Step>
+
+      <Step title="Clone the repository">
+        ```bash
+        git clone https://github.com/dail8859/NotepadNext.git
+        cd NotepadNext
+        ```
+      </Step>
+
+      <Step title="Configure with CMake">
+        ```bash
+        cmake -S . -B build -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DAPP_DISTRIBUTION=AppImage
+        ```
+
+        `APP_DISTRIBUTION` is an optional cache variable that embeds a distribution label in the binary (e.g. `AppImage`, `Flatpak`). Leave it empty for a plain local build.
+      </Step>
+
+      <Step title="Build">
+        ```bash
+        cmake --build build --parallel
+        ```
+      </Step>
+
+      <Step title="Run">
+        ```bash
+        ./build/NotepadNext
+        ```
+      </Step>
+    </Steps>
+
+    ### AppImage packaging (optional)
+
+    ```bash
+    cmake --build build --target appimage --parallel
+    ```
+
+    This produces a self-contained `NotepadNext-*.AppImage` file in the `build/` directory.
+
+    ### Security compiler flags (Linux)
+
+    On Linux the build automatically adds:
+
+    ```cmake
+    add_compile_options(-fstack-protector-strong -D_FORTIFY_SOURCE=2)
+    add_link_options(-Wl,-z,relro -Wl,-z,now)
+    ```
+
+    | Flag | Purpose |
+    |------|---------|
+    | `-fstack-protector-strong` | Adds stack canaries to functions with stack-allocated buffers |
+    | `-D_FORTIFY_SOURCE=2` | Enables glibc compile-time and runtime buffer overflow checks |
+    | `-Wl,-z,relro` | Marks the GOT read-only after dynamic linking (partial RELRO) |
+    | `-Wl,-z,now` | Resolves all symbols at load time, enabling full RELRO |
+  </Tab>
+
+  <Tab title="macOS">
+    Notepad Next builds on macOS as a standard `.app` bundle and can be packaged as a `.dmg`.
+
+    <Steps>
+      <Step title="Install Xcode Command Line Tools">
+        ```bash
+        xcode-select --install
+        ```
+
+        Alternatively, install the full Xcode from the Mac App Store. The Command Line Tools provide Clang (the C++ compiler) and the macOS SDK.
+      </Step>
+
+      <Step title="Install CMake">
+        **Option A — Homebrew:**
+
+        ```bash
+        brew install cmake ninja
+        ```
+
+        **Option B — CMake installer:** Download from [cmake.org](https://cmake.org/download/) and install the macOS `.dmg`.
+      </Step>
+
+      <Step title="Install Qt 6">
+        **Option A — Qt online installer (recommended):**
+
+        Download and run the [Qt online installer](https://www.qt.io/download-qt-installer). Select **Qt 6.5** (or later), the **macOS** component, and the **Qt 5 Compatibility Module**.
+
+        **Option B — Homebrew:**
+
+        ```bash
+        brew install qt@6
+        ```
+
+        <Warning>Homebrew's Qt package may not include the Qt 5 Compatibility Module. The Qt installer is more reliable for all required components.</Warning>
+      </Step>
+
+      <Step title="Clone the repository">
+        ```bash
+        git clone https://github.com/dail8859/NotepadNext.git
+        cd NotepadNext
+        ```
+      </Step>
+
+      <Step title="Configure and build">
+        If you installed Qt via the online installer, point CMake to the Qt installation:
+
+        ```bash
+        cmake -S . -B build -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_PREFIX_PATH=/path/to/Qt/6.5.x/macos
+
+        cmake --build build --parallel
+        ```
+
+        If you used Homebrew:
+
+        ```bash
+        cmake -S . -B build -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_PREFIX_PATH=$(brew --prefix qt@6)
+
+        cmake --build build --parallel
+        ```
+      </Step>
+
+      <Step title="Run">
+        ```bash
+        open build/NotepadNext.app
+        ```
+      </Step>
+    </Steps>
+
+    ### DMG packaging (optional)
+
+    ```bash
+    cmake --build build --target dmg --parallel
+    ```
+
+    This produces a `NotepadNext-*.dmg` file in the `build/` directory.
+  </Tab>
+</Tabs>
+
+## The `APP_DISTRIBUTION` variable
+
+The root `CMakeLists.txt` exposes a `APP_DISTRIBUTION` cache variable:
+
+```cmake
+set(APP_DISTRIBUTION "" CACHE STRING "Distribution type")
+```
+
+Set this at configure time to embed a distribution label in the binary (visible in **Help → Debug Info**). Common values used in CI are `AppImage` (Linux), but you can supply any string. Leave it empty for a plain local development build.
+
+```bash
+cmake -S . -B build -DAPP_DISTRIBUTION=MyCustomBuild
+```
+
+## Dependency management
+
+Third-party C++ libraries are fetched automatically by [CPM.cmake](https://github.com/cpm-cmake/CPM.cmake) during the configure step. The downloaded sources are cached in `.cpm-cache/` at the repository root so subsequent configure runs are fast. See [Architecture](/development/architecture) for a full list of dependencies.

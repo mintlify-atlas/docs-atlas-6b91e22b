@@ -1,0 +1,103 @@
+---
+title: "Installation"
+description: "Install Notepad Next on Windows, Linux, or macOS using a package manager or by downloading from the releases page."
+---
+
+Notepad Next packages are available for Windows, Linux, and macOS. Download the latest release from the [GitHub releases page](https://github.com/dail8859/NotepadNext/releases) or install using a package manager.
+
+<Warning>
+  Only the distribution methods listed here are officially supported. Packages made available through other channels are maintained by third parties, and the project cannot provide support for them.
+</Warning>
+
+<Tabs>
+  <Tab title="Windows">
+    Windows packages are available as an installer or a standalone zip file. The installer provides additional components including an auto-updater and Windows context menu integration.
+
+    <Steps>
+      <Step title="Install with Winget (recommended)">
+        Open a terminal and run:
+
+        ```powershell
+        winget install dail8859.NotepadNext
+        ```
+
+        Winget will download and install the latest release automatically.
+      </Step>
+      <Step title="Or download from the releases page">
+        Go to [https://github.com/dail8859/NotepadNext/releases](https://github.com/dail8859/NotepadNext/releases) and download either:
+
+        - The **installer** (`.exe`) for a full installation with auto-update and shell integration
+        - The **standalone zip** (`.zip`) to run Notepad Next without installing
+      </Step>
+      <Step title="Run the installer or extract the zip">
+        For the installer, run the `.exe` and follow the prompts. For the zip, extract it to a folder of your choice and run `NotepadNext.exe` directly.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Linux">
+    Linux packages are available as a standalone AppImage or through Flathub.
+
+    <Steps>
+      <Step title="Install with Flatpak (recommended)">
+        If you have Flatpak and Flathub configured, run:
+
+        ```bash
+        flatpak install flathub com.github.dail8859.NotepadNext
+        ```
+
+        After installation, launch Notepad Next from your application menu or run:
+
+        ```bash
+        flatpak run com.github.dail8859.NotepadNext
+        ```
+      </Step>
+      <Step title="Or download the AppImage">
+        Go to [https://github.com/dail8859/NotepadNext/releases](https://github.com/dail8859/NotepadNext/releases) and download the `.AppImage` file.
+      </Step>
+      <Step title="Make the AppImage executable and run it">
+        ```bash
+        chmod +x NotepadNext-x86_64.AppImage
+        ./NotepadNext-x86_64.AppImage
+        ```
+
+        No installation is required. The AppImage runs as a self-contained application.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="macOS">
+    macOS packages are available as a disk image or through Homebrew.
+
+    <Steps>
+      <Step title="Install with Homebrew (recommended)">
+        Add the tap and install the package:
+
+        ```bash
+        brew tap dail8859/notepadnext
+        brew install --no-quarantine notepadnext
+        ```
+
+        The `--no-quarantine` flag prevents macOS Gatekeeper from blocking the application since the binary is not notarized by Apple.
+      </Step>
+      <Step title="Or download the disk image">
+        Go to [https://github.com/dail8859/NotepadNext/releases](https://github.com/dail8859/NotepadNext/releases) and download the `.dmg` file. Open it and drag Notepad Next to your **Applications** folder.
+      </Step>
+      <Step title="Optional: disable font smoothing">
+        macOS enables font smoothing by default, which causes text to appear noticeably different from the Windows version. To disable it system-wide, run:
+
+        ```bash
+        defaults -currentHost write -g AppleFontSmoothing -int 0
+        ```
+
+        A restart is required for the change to take effect. To revert, run:
+
+        ```bash
+        defaults -currentHost delete -g AppleFontSmoothing
+        ```
+      </Step>
+    </Steps>
+
+    <Note>
+      If macOS displays a security warning when opening Notepad Next, right-click the app icon and choose **Open**, then confirm in the dialog. This is only required on first launch.
+    </Note>
+  </Tab>
+</Tabs>

@@ -1,0 +1,79 @@
+{
+  "projectType": "general",
+  "projectName": "Notepad Next",
+  "projectDescription": "A cross-platform, open-source reimplementation of Notepad++ built with Qt6, featuring syntax highlighting for 80+ languages, Lua scripting, macros, and advanced search.",
+  "theme": "almond",
+  "primaryColor": "#040404",
+  "lightColor": "#74747b",
+  "darkColor": "#b4b4b4",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "getting-started"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/syntax-highlighting",
+              "features/find-replace",
+              "features/macros",
+              "features/session-management"
+            ]
+          },
+          {
+            "group": "Customization",
+            "pages": [
+              "customization/preferences",
+              "customization/themes-styles",
+              "customization/lua-scripting",
+              "customization/keyboard-shortcuts"
+            ]
+          },
+          {
+            "group": "Development",
+            "pages": [
+              "development/building",
+              "development/architecture",
+              "development/contributing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Cross-platform support (Windows, Linux, macOS)",
+    "Syntax highlighting for 80+ programming languages",
+    "Lua scripting API for customization and automation",
+    "Macro recording and playback",
+    "Advanced Find & Replace with regex support",
+    "Multi-tab document management",
+    "Session save and restore",
+    "Folder as Workspace panel",
+    "Smart auto-completion and auto-indentation",
+    "EditorConfig support",
+    "Smart highlighting and brace matching",
+    "URL highlighting and detection"
+  ],
+  "publicApiSurface": [
+    "LuaExtension::RunString(const char *s)",
+    "LuaExtension::OnExecute(const char *s)",
+    "LuaExtension::CallShortcut(int id)",
+    "LuaState::execute(const char *statement, bool clear)",
+    "LuaState::executeFile(const QString &fileName)",
+    "SetLanguage(languageName) — Lua API",
+    "SetStyle(L) — Lua API",
+    "DetectLanguageFromContents(contents) — Lua API",
+    "editor.StyleFore / editor.StyleBack — Lua editor object",
+    "editor.KeyWords / editor.Property — Lua editor object",
+    "ApplicationSettings — showMenuBar, showToolBar, showTabBar, showStatusBar, wordWrap, fontName, fontSize, urlHighlighting, showLineNumbers"
+  ]
+}

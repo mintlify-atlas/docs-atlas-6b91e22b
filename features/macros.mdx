@@ -1,0 +1,117 @@
+---
+title: "Macros"
+description: "Record, replay, save, and manage sequences of editor actions to automate repetitive editing tasks."
+---
+
+Macros in Notepad Next capture sequences of Scintilla editor messages — keystrokes, text insertions, cursor movements, clipboard operations, and similar low-level actions — and replay them on demand. They are implemented by the `MacroRecorder`, `Macro`, `MacroStep`, and `MacroManager` classes.
+
+<Note>
+  Macros record **editor-level actions** (cursor movement, text insertion, deletion, selection, clipboard operations). They do not record menu commands, dialog interactions, file saves, or language switches. Actions that happen outside the Scintilla editor widget are not captured.
+</Note>
+
+## Core concepts
+
+| Term | Description |
+|---|---|
+| **MacroStep** | A single recorded action — a Scintilla `Message` plus its `wParam` and `lParam` arguments (and an optional string payload for text-insertion messages). |
+| **Macro** | An ordered sequence of `MacroStep` objects, with an optional name. Supports `replay(editor, n)` to run `n` times and `replayTillEndOfFile(editor)` to loop until the end of the document. |
+| **MacroRecorder** | Listens to Scintilla's macro-notification channel and appends each recordable message as a `MacroStep` to the current `Macro`. |
+| **MacroManager** | Orchestrates recording/stopping, holds the current unsaved macro, and maintains the persistent list of named macros. |
+
+## Recording a macro
+
+<Steps>
+  <Step title="Start recording">
+    Go to **Macro → Start Recording** (or press the toolbar button if visible). `MacroManager::startRecording()` attaches the `MacroRecorder` to the active editor. A recording indicator appears in the status bar.
+  </Step>
+  <Step title="Perform your edits">
+    Type text, move the cursor, delete characters, use clipboard operations, change indentation — any action that sends a recordable Scintilla message is captured. The full list of recordable messages includes:
+
+    - Text operations: Cut, Copy, Paste, Clear, Replace Selection, Clear All, Select All
+    - Navigation: Line Up/Down, Char Left/Right, Word Left/Right, Home, Line End, Page Up/Down, Document Start/End
+    - Selection extensions: all of the above with `Extend` or `Rect Extend` variants
+    - Deletion: Delete Back, Delete Word Left/Right, Delete Line Left/Right
+    - Line operations: Line Copy, Line Cut, Line Delete, Line Transpose, Line Reverse, Line Duplicate
+    - Case: Upper Case, Lower Case
+    - Miscellaneous: Tab, Back Tab, Edit Toggle Overtype, Scroll To Start/End, Move Selected Lines Up/Down
+  </Step>
+  <Step title="Stop recording">
+    Go to **Macro → Stop Recording**. `MacroManager::stopRecording()` detaches the recorder and stores the completed `Macro` as the current unsaved macro.
+  </Step>
+</Steps>
+
+## Replaying the current macro
+
+Once recording is stopped, the macro can be replayed immediately without saving it.
+
+<Steps>
+  <Step title="Replay once">
+    Go to **Macro → Playback** (or press the toolbar button). `MacroManager::replayCurrentMacro()` runs the current macro once on the active editor.
+  </Step>
+  <Step title="Replay multiple times or until end of file">
+    Go to **Macro → Run a Macro Multiple Times** to open the **MacroRunDialog**. You can choose to run the macro a fixed number of times or until the end of the document is reached (`replayTillEndOfFile()`).
+  </Step>
+</Steps>
+
+<Tip>
+  Use **run until end of file** when your macro processes one line at a time (for example, adding a prefix to each line). The macro repeats until the caret can no longer advance past the last line.
+</Tip>
+
+## Saving a macro
+
+The current unsaved macro exists only in memory. To keep it between sessions:
+
+<Steps>
+  <Step title="Open Save Macro dialog">
+    Go to **Macro → Save Current Recorded Macro**. The `MacroSaveDialog` appears.
+  </Step>
+  <Step title="Enter a name and optional shortcut">
+    Type a descriptive name. You can also assign a keyboard shortcut (`QKeySequence`) to invoke the macro directly from the keyboard.
+  </Step>
+  <Step title="Confirm">
+    Click **OK**. `MacroManager::saveCurrentMacro(name)` moves the macro to the `availableMacros()` list and persists it to application settings.
+  </Step>
+</Steps>
+
+After saving, `hasCurrentUnsavedMacro()` returns `false` until a new recording is made.
+
+## Managing saved macros
+
+Saved macros are accessible from **Macro → Manage Macros**, which opens the `MacroEditorDialog`.
+
+<CardGroup cols={2}>
+  <Card title="Rename" icon="pencil">
+    Select a macro in the list and edit its name directly in the name field.
+  </Card>
+  <Card title="Delete" icon="trash">
+    Select a macro and click **Delete**. This removes it from the list and from persistent settings.
+  </Card>
+  <Card title="Copy" icon="copy">
+    Duplicates the selected macro as a new entry, which you can then rename and modify independently.
+  </Card>
+  <Card title="Edit steps" icon="list">
+    The step table on the right shows each `MacroStep` as a human-readable action name. Steps can be inserted, deleted, and reordered with the **Move Up** / **Move Down** buttons.
+  </Card>
+</CardGroup>
+
+## Running a saved macro
+
+Saved macros appear in the **Macro** menu under the list of named macros. Clicking a named macro runs it once via the `MacroRunDialog`'s `execute(macro, times)` signal.
+
+You can also open **Macro → Run a Macro Multiple Times** to select any saved macro by name and specify the repetition count or run-to-end-of-file mode.
+
+## Persistence
+
+`MacroManager` serialises macros using `QDataStream`. Each `MacroStep` stores:
+
+- The Scintilla `Message` enum value
+- `wParam` (forced to 32 bits for cross-platform compatibility)
+- Either `lParam` (32-bit integer) or a `QByteArray` string for messages that carry text (ReplaceSel, InsertText, AddText, AppendText)
+
+Macros are saved and loaded through `loadSettings()` and `saveSettings()` in `MacroManager`, which read from and write to the application's `QSettings` store.
+
+## Limitations
+
+- Only Scintilla editor actions are captured. Saving a file, switching tabs, changing the language, or interacting with any dialog is **not** recorded.
+- A macro is tied to the position in the document where it was recorded. Replaying on a different document or at a different starting position may produce unexpected results if the macro uses absolute movements such as **Document Start**.
+- There is currently one "current" (unsaved) macro slot. Starting a new recording discards the previous unsaved macro unless it was saved first.

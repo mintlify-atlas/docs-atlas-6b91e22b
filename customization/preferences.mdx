@@ -1,0 +1,216 @@
+---
+title: "Preferences"
+description: "Configure Notepad Next's interface, editor behavior, session management, and default directory settings."
+---
+
+Notepad Next stores all preferences using Qt's `QSettings` mechanism. Open the preferences dialog via **Settings → Preferences...** (or the equivalent menu on your platform).
+
+Settings are organized into three groups: **Gui**, **App**, and **Editor**.
+
+---
+
+## Interface (Gui group)
+
+These settings control which UI elements are visible.
+
+<AccordionGroup>
+  <Accordion title="ShowMenuBar">
+    **Key:** `Gui/ShowMenuBar` · **Type:** bool · **Default:** `true`
+
+    Shows or hides the application menu bar. If you accidentally hide it, you can restore it by right-clicking the title bar or toolbar area.
+  </Accordion>
+
+  <Accordion title="ShowToolBar">
+    **Key:** `Gui/ShowToolBar` · **Type:** bool · **Default:** `true`
+
+    Shows or hides the icon toolbar below the menu bar.
+  </Accordion>
+
+  <Accordion title="ShowTabBar">
+    **Key:** `Gui/ShowTabBar` · **Type:** bool · **Default:** `true`
+
+    Shows or hides the document tab bar. When hidden, you can still switch between open files using **View → Next Tab / Previous Tab** or the keyboard shortcuts.
+  </Accordion>
+
+  <Accordion title="ShowStatusBar">
+    **Key:** `Gui/ShowStatusBar` · **Type:** bool · **Default:** `true`
+
+    Shows or hides the status bar at the bottom of the window, which displays cursor position, encoding, line ending type, and language.
+  </Accordion>
+
+  <Accordion title="CenterSearchDialog">
+    **Key:** `Gui/CenterSearchDialog` · **Type:** bool · **Default:** `true`
+
+    When enabled, the Find/Replace dialog opens centered relative to the main window instead of at its last position.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Tab behavior (Gui group)
+
+<AccordionGroup>
+  <Accordion title="TabsClosable">
+    **Key:** `Gui/TabsClosable` · **Type:** bool · **Default:** `true`
+
+    Adds a close button to each document tab. Disabling this requires closing files through the **File** menu or keyboard shortcuts.
+  </Accordion>
+
+  <Accordion title="ExitOnLastTabClosed">
+    **Key:** `Gui/ExitOnLastTabClosed` · **Type:** bool · **Default:** `false`
+
+    When enabled, the application quits automatically when the last open document tab is closed. When disabled (the default), closing the last tab leaves the window open with an empty untitled document.
+  </Accordion>
+
+  <Accordion title="CombineSearchResults">
+    **Key:** `Gui/CombineSearchResults` · **Type:** bool · **Default:** `false`
+
+    When enabled, results from successive "Find All" operations are appended to the Search Results panel rather than replacing the previous results.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Session (App group)
+
+These settings control what is restored when Notepad Next starts.
+
+<AccordionGroup>
+  <Accordion title="RestorePreviousSession">
+    **Key:** `App/RestorePreviousSession` · **Type:** bool · **Default:** `false`
+
+    When enabled, Notepad Next re-opens the set of files that were open the last time it was closed. File positions and other per-editor state are restored by the session manager.
+  </Accordion>
+
+  <Accordion title="RestoreUnsavedFiles">
+    **Key:** `App/RestoreUnsavedFiles` · **Type:** bool · **Default:** `false`
+
+    When enabled, files that had unsaved changes at shutdown are included in the restored session. Requires `RestorePreviousSession` to be active.
+  </Accordion>
+
+  <Accordion title="RestoreTempFiles">
+    **Key:** `App/RestoreTempFiles` · **Type:** bool · **Default:** `false`
+
+    When enabled, unnamed temporary buffers (files that were never saved to disk) are also included in session restoration.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Default directory (App group)
+
+Controls which directory is used by default when opening or saving files.
+
+<ParamField path="DefaultDirectoryBehavior" type="enum" default="FollowCurrentDocument">
+  **Key:** `App/DefaultDirectoryBehavior`
+
+  Accepts one of three values:
+
+  | Value | Behavior |
+  |-------|----------|
+  | `FollowCurrentDocument` (default) | The dialog opens in the directory of the currently active document. |
+  | `RememberLastUsed` | The dialog opens in whichever directory was used during the last file operation. |
+  | `HardCoded` | The dialog always opens in the directory specified by `DefaultDirectory`. |
+</ParamField>
+
+<ParamField path="DefaultDirectory" type="string" default="(empty)">
+  **Key:** `App/DefaultDirectory`
+
+  The hard-coded directory path used when `DefaultDirectoryBehavior` is set to `HardCoded`. Has no effect with other behavior modes.
+</ParamField>
+
+---
+
+## Editor display (Editor group)
+
+<AccordionGroup>
+  <Accordion title="ShowWhitespace">
+    **Key:** `Editor/ShowWhitespace` · **Type:** bool · **Default:** `false`
+
+    When enabled, space and tab characters are rendered as visible symbols in the editor. Equivalent to **View → Show Whitespace**.
+  </Accordion>
+
+  <Accordion title="ShowEndOfLine">
+    **Key:** `Editor/ShowEndOfLine` · **Type:** bool · **Default:** `false`
+
+    Renders end-of-line characters (CR, LF, CRLF) as visible symbols. Equivalent to **View → Show End of Line**.
+  </Accordion>
+
+  <Accordion title="ShowWrapSymbol">
+    **Key:** `Editor/ShowWrapSymbol` · **Type:** bool · **Default:** `false`
+
+    Shows a small arrow symbol at the end of wrapped lines, making it easier to distinguish visual wrapping from actual line endings.
+  </Accordion>
+
+  <Accordion title="ShowIndentGuide">
+    **Key:** `Editor/ShowIndentGuide` · **Type:** bool · **Default:** `true`
+
+    Draws vertical lines at each indentation level to help align nested code blocks.
+  </Accordion>
+
+  <Accordion title="WordWrap">
+    **Key:** `Editor/WordWrap` · **Type:** bool · **Default:** `false`
+
+    Enables soft word wrapping so long lines are wrapped at the window boundary instead of requiring horizontal scrolling. The underlying file is not changed.
+  </Accordion>
+
+  <Accordion title="ShowLineNumbers">
+    **Key:** `Editor/ShowLineNumbers` · **Type:** bool · **Default:** `true`
+
+    Shows or hides the line number margin on the left side of the editor.
+  </Accordion>
+
+  <Accordion title="URLHighlighting">
+    **Key:** `Editor/URLHighlighting` · **Type:** bool · **Default:** `true`
+
+    Detects URLs in plain text and highlights them as clickable hyperlinks.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Font (Editor group)
+
+<ParamField path="FontName" type="string" default="Courier New">
+  **Key:** `Editor/FontName`
+
+  The font family used for all editor views. Any monospace font installed on your system can be used. Changes apply immediately to all open documents.
+</ParamField>
+
+<ParamField path="FontSize" type="int" default="(system font size + 2)">
+  **Key:** `Editor/FontSize`
+
+  Point size for the editor font. The default is derived from the operating system's default application font size plus 2 points.
+</ParamField>
+
+---
+
+## Editing (Editor group)
+
+<ParamField path="AdditionalWordChars" type="string" default="(empty)">
+  **Key:** `Editor/AdditionalWordChars`
+
+  A string of characters that should be treated as word characters in addition to the standard alphanumeric set. This affects double-click word selection, word-based navigation, and autocomplete behavior.
+
+  **Example:** Setting this to `-` causes hyphenated terms to be selected as a single word on double-click.
+</ParamField>
+
+<ParamField path="DefaultEOLMode" type="string" default="(empty)">
+  **Key:** `Editor/DefaultEOLMode`
+
+  The line ending style applied to new documents. When empty, the platform default is used (CRLF on Windows, LF on Unix/macOS). Accepted values are `Windows (CR LF)`, `Unix (LF)`, or `Macintosh (CR)` as displayed in the EOL menu.
+</ParamField>
+
+---
+
+## Application language (App group)
+
+<ParamField path="Translation" type="string" default="(empty)">
+  **Key:** `App/Translation`
+
+  Selects the UI language. When empty, Notepad Next uses the operating system's locale. Available translations appear in the Preferences dialog's language combo box.
+
+  <Note>
+    Changing the translation requires restarting the application. A restart prompt is shown automatically after the setting changes.
+  </Note>
+</ParamField>

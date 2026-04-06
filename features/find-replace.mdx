@@ -1,0 +1,179 @@
+---
+title: "Find and replace"
+description: "Search for text in the current document or across all open documents using normal, extended, or regular-expression modes."
+---
+
+Notepad Next provides a full-featured Find & Replace dialog backed by Scintilla's native search engine. Searches can be plain-text, extended (escape sequences), or regular-expression-based. Results are collected in the **Search Results** panel and can be navigated without leaving the editor.
+
+## Opening the dialog
+
+| Action | Shortcut |
+|---|---|
+| Open **Find** tab | `Ctrl+F` |
+| Open **Replace** tab | `Ctrl+H` |
+| Find next (repeat last search) | `F3` |
+| Find previous | `Shift+F3` |
+
+The dialog is non-modal — you can keep it open while you edit. It remembers its last position on screen and re-opens there. The **Transparency** option (accessible inside the dialog) lets the dialog fade when it loses focus or always, so it does not obscure the text beneath it.
+
+The dialog has four tabs: **Find**, **Replace**, **Find in Files**, and **Mark**. The Find and Replace tabs search the active editor; **Find in Files** targets a directory on disk; **Mark** highlights all occurrences with a configurable style without replacing them.
+
+## The Find tab
+
+The Find tab exposes single-document search. Type in the **Find what** field and use the buttons or keyboard shortcuts to navigate.
+
+<CardGroup cols={2}>
+  <Card title="Find Next / Find Prev" icon="arrow-right">
+    Jumps to the next or previous occurrence of the search term. When **Wrap around** is enabled the search wraps from the end of the document back to the top (or vice-versa) and the status bar reports the wrap.
+  </Card>
+  <Card title="Count" icon="hash">
+    Counts all occurrences of the search term in the current document and shows the total in the status bar.
+  </Card>
+  <Card title="Find All in Current Document" icon="file">
+    Finds every match in the active document and sends the results to the **Search Results** panel, then closes the dialog.
+  </Card>
+  <Card title="Find All in All Documents" icon="files">
+    Iterates over every open document, finds all matches in each, and collects them in the **Search Results** panel.
+  </Card>
+</CardGroup>
+
+## The Replace tab
+
+The Replace tab adds a **Replace with** field and three additional buttons.
+
+<Steps>
+  <Step title="Open the Replace tab">
+    Press `Ctrl+H`, or open the Find dialog and click the **Replace** tab at the top.
+  </Step>
+  <Step title="Enter the search and replacement text">
+    Type the text to find in **Find what** and the replacement in **Replace with**. Both fields maintain a history — click the drop-down arrow to reuse a previous entry.
+  </Step>
+  <Step title="Replace the current occurrence">
+    Click **Replace**. If the current selection already matches the search term it is replaced immediately; then the dialog finds and selects the next match. Otherwise only the next match is selected.
+  </Step>
+  <Step title="Replace all occurrences in the current document">
+    Click **Replace All**. The status bar reports how many replacements were made.
+  </Step>
+  <Step title="Replace all occurrences across all documents">
+    Click **Replace All in All Documents**. The application iterates every open editor, applies `replaceAll()` to each, and reports the combined count in the status bar.
+  </Step>
+</Steps>
+
+<Warning>
+  **Replace All in All Documents** modifies every open document. Unsaved changes in those documents are not automatically saved. Review the results before closing.
+</Warning>
+
+## Search modes
+
+<Tabs>
+  <Tab title="Normal">
+    Searches for the literal text you enter. Special characters such as `\n` have no special meaning and are treated as two separate characters (`\` and `n`).
+
+    This is the default mode.
+  </Tab>
+  <Tab title="Extended">
+    Expands a small set of escape sequences in both the **Find what** and **Replace with** fields before the search runs:
+
+    | Sequence | Meaning |
+    |---|---|
+    | `\n` | Line feed (LF, `0x0A`) |
+    | `\r` | Carriage return (CR, `0x0D`) |
+    | `\t` | Horizontal tab (`0x09`) |
+    | `\0` | Null byte (`0x00`) |
+    | `\\` | Literal backslash |
+
+    Use Extended mode when you need to search for or replace newline characters and tab stops.
+  </Tab>
+  <Tab title="Regular Expression">
+    Uses Scintilla's POSIX-flavour regular expression engine (flag `SCFIND_REGEXP`). The `.` metacharacter does not match newlines by default; enable **`. matches newline`** in the dialog to change this.
+
+    When Regular Expression mode is active, the **Match whole word** and **Backwards direction** options are disabled automatically because those flags are incompatible with regex searching.
+
+    Common patterns:
+
+    ```text
+    \d+          one or more digits
+    \bword\b     whole word match
+    ^line        text at the start of a line
+    (foo|bar)    alternation
+    ```
+  </Tab>
+</Tabs>
+
+## Search options
+
+| Option | Effect |
+|---|---|
+| **Match case** | Sets `SCFIND_MATCHCASE`; the search is case-sensitive. |
+| **Match whole word** | Sets `SCFIND_WHOLEWORD`; only standalone words match. Disabled in regex mode. |
+| **Wrap around** | When the search reaches the end (or beginning) of the document it wraps to the other end and continues. |
+| **Backwards direction** | Searches from the current position towards the beginning of the document. Disabled in regex mode. |
+| **`. matches newline`** | Available only in regex mode. Allows `.` to match any character including `\n`. |
+
+## Search history
+
+Both the **Find what** and **Replace with** fields are combo boxes. Every search term and replacement string is prepended to the list after each search operation. The lists persist between sessions (saved under the `FindReplaceDialog` key in application settings).
+
+## Search Results panel
+
+When you use **Find All in Current Document** or **Find All in All Documents**, matches are displayed in the dockable **Search Results** panel (`SearchResultsDock`).
+
+<CardGroup cols={2}>
+  <Card title="Tree structure" icon="list-tree">
+    Results are organised into a two-level tree: the top level is the search term, the second level is grouped by file, and each leaf shows the matching line text with the hit position.
+  </Card>
+  <Card title="Navigation" icon="mouse-pointer">
+    Double-clicking a result entry activates the corresponding document and moves the caret to the matched line, selecting the matched range.
+  </Card>
+  <Card title="Expand / Collapse" icon="chevrons-up-down">
+    The **Collapse All** and **Expand All** buttons control the tree view. Individual nodes can also be expanded or collapsed by clicking.
+  </Card>
+  <Card title="Copy to clipboard" icon="clipboard">
+    Right-click the results panel to copy all search results as plain text to the clipboard.
+  </Card>
+</CardGroup>
+
+The panel tracks cumulative statistics per search: total files with hits, total hit count, and per-file hit counts displayed in the tree node labels.
+
+<Note>
+  When the **Combine Search Results** preference is enabled (in application settings), new searches append to the existing results tree instead of replacing it, allowing results from multiple searches to be compared side by side.
+</Note>
+
+## Typical workflows
+
+### Find and replace all occurrences across a project
+
+<Steps>
+  <Step title="Open Replace tab">
+    Press `Ctrl+H`.
+  </Step>
+  <Step title="Choose a search mode">
+    Select **Normal**, **Extended**, or **Regular Expression** as appropriate.
+  </Step>
+  <Step title="Enter terms">
+    Type the text to find in **Find what** and the replacement in **Replace with**.
+  </Step>
+  <Step title="Set options">
+    Enable **Match case** or **Match whole word** if needed.
+  </Step>
+  <Step title="Replace everywhere">
+    Click **Replace All in All Documents** to apply the replacement across every open file. The status bar shows the total count.
+  </Step>
+</Steps>
+
+### Collect all matches for review
+
+<Steps>
+  <Step title="Open Find tab">
+    Press `Ctrl+F`.
+  </Step>
+  <Step title="Enter the search term">
+    Type the term in **Find what** and set the mode and options.
+  </Step>
+  <Step title="Run Find All">
+    Click **Find All in All Documents**. The dialog closes and the **Search Results** panel opens with a complete tree of matches.
+  </Step>
+  <Step title="Navigate results">
+    Double-click any entry in the results tree to jump to that line.
+  </Step>
+</Steps>

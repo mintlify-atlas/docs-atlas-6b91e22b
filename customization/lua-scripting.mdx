@@ -1,0 +1,391 @@
+---
+title: "Lua scripting"
+description: "Extend and customize Notepad Next using the embedded Lua interpreter, the editor global object, and the languages table."
+---
+
+Notepad Next embeds a full Lua 5.x interpreter. At startup, it executes `init.lua`, which defines helper functions and loads every built-in language definition. You can interact with the interpreter interactively through the Lua console, or automate behavior by modifying the language table and editor styles.
+
+<CardGroup cols={2}>
+  <Card title="Runtime console" icon="terminal">
+    Open the Lua Console dock from the **View** menu to execute Lua statements while the application is running.
+  </Card>
+  <Card title="Language definitions" icon="code">
+    Every supported language is a Lua module in the `languages/` directory that you can read, copy, and customize.
+  </Card>
+  <Card title="Style overrides" icon="palette">
+    Modify the `languages` table at runtime to change syntax-highlight colors for any language without rebuilding.
+  </Card>
+  <Card title="Scintilla access" icon="sliders">
+    The `editor` global exposes Scintilla properties directly, enabling low-level editor configuration from Lua.
+  </Card>
+</CardGroup>
+
+---
+
+## The `editor` global object
+
+The `editor` global is a proxy to the active Scintilla editor instance. Reading or writing a property on `editor` maps directly to the corresponding Scintilla message.
+
+### Style properties
+
+These are indexed tables — use the Scintilla style ID as the key:
+
+```lua
+editor.StyleFore[5]      = rgb(0x0000FF)  -- foreground color for style 5
+editor.StyleBack[5]      = rgb(0xFFFFFF)  -- background color for style 5
+editor.StyleBold[5]      = true           -- bold text for style 5
+editor.StyleItalic[5]    = false          -- italic text for style 5
+editor.StyleUnderline[5] = false          -- underline for style 5
+editor.StyleEOLFilled[5] = false          -- fill background to end of line
+```
+
+### Keyword and property tables
+
+```lua
+editor.KeyWords[0] = "if else for while return"  -- primary keyword list
+editor.KeyWords[1] = "int float bool char void"  -- secondary keyword list
+
+editor.Property["fold"]         = "1"  -- enable code folding
+editor.Property["fold.compact"] = "0"  -- don't fold blank lines
+```
+
+### Indentation and display
+
+```lua
+editor.UseTabs    = true   -- use tab characters for indentation
+editor.TabWidth   = 4      -- visual width of a tab stop
+
+editor.MarginWidthN[2] = 16  -- width of the fold margin (set to 0 to hide)
+```
+
+---
+
+## The `languages` global table
+
+`languages` is a Lua table populated by `init.lua` at startup. Each key is a language name string; each value is a table describing the language.
+
+```lua
+-- Access a built-in language definition
+local cpp = languages["C++"]
+
+-- Add a completely new language
+languages["MyLang"] = require("mylang")
+
+-- Patch a field in an existing language
+languages["Python"].tabSettings = "spaces"
+languages["Python"].tabSize = 2
+```
+
+### Language definition fields
+
+<AccordionGroup>
+  <Accordion title="extensions">
+    **Type:** `string[]`
+
+    List of file extensions (without the leading dot) that trigger this language.
+
+    ```lua
+    L.extensions = { "py", "pyw" }
+    ```
+  </Accordion>
+
+  <Accordion title="first_line">
+    **Type:** `string[]`
+
+    Lua patterns tested against the first line of a file for content-based language detection. Used by `DetectLanguageFromContents()`.
+
+    ```lua
+    L.first_line = { "^#!.*python", "^#!.*python3" }
+    ```
+  </Accordion>
+
+  <Accordion title="lexer">
+    **Type:** `string`
+
+    The Scintilla lexer identifier to use for tokenizing this language.
+
+    ```lua
+    L.lexer = "python"
+    ```
+  </Accordion>
+
+  <Accordion title="styles">
+    **Type:** `table`
+
+    A table of style entries, keyed by a human-readable name. Each entry contains `id`, `fgColor`, `bgColor`, and optionally `fontStyle`.
+
+    See [Themes and styles](/customization/themes-styles) for the complete style format.
+  </Accordion>
+
+  <Accordion title="keywords">
+    **Type:** `table`
+
+    Integer-keyed table of keyword strings, passed to Scintilla's keyword sets. The index maps to Scintilla's keyword set number (0 is the primary set).
+
+    ```lua
+    L.keywords = {
+        [0] = "if else for while return break",
+        [1] = "int float bool void char",
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="properties">
+    **Type:** `table`
+
+    String-keyed table of Scintilla lexer properties.
+
+    ```lua
+    L.properties = {
+        ["fold.cpp.comment.explicit"] = "0",
+        ["lexer.cpp.track.preprocessor"] = "0",
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="tabSettings">
+    **Type:** `string` · `"tabs"` or `"spaces"` · **Default:** `"tabs"`
+
+    Whether the language conventionally uses hard tabs or spaces for indentation. Sets `editor.UseTabs` when the language is activated.
+
+    ```lua
+    L.tabSettings = "spaces"
+    ```
+  </Accordion>
+
+  <Accordion title="tabSize">
+    **Type:** `number` · **Default:** `4`
+
+    The indentation width for this language. Sets `editor.TabWidth` when the language is activated.
+
+    ```lua
+    L.tabSize = 2
+    ```
+  </Accordion>
+
+  <Accordion title="disableFoldMargin">
+    **Type:** `boolean`
+
+    When `true`, hides the fold margin (the gutter column used to collapse code blocks). Useful for languages like plain text or diff where folding is not meaningful.
+
+    ```lua
+    L.disableFoldMargin = true
+    ```
+  </Accordion>
+
+  <Accordion title="additionalLanguages">
+    **Type:** `string[]`
+
+    Names of other language definitions whose styles should also be applied when this language is activated. Used for embedded languages (for example, HTML embeds CSS and JavaScript styles).
+
+    ```lua
+    L.additionalLanguages = { "JavaScript", "CSS" }
+    ```
+  </Accordion>
+
+  <Accordion title="singleLineComment">
+    **Type:** `string`
+
+    The string inserted when toggling a single-line comment (via **Edit → Toggle Single Line Comment**).
+
+    ```lua
+    L.singleLineComment = "// "
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Built-in Lua functions
+
+These functions are defined in `init.lua` and are available everywhere in the Lua environment.
+
+### `rgb(x)`
+
+Converts a standard `0xRRGGBB` hex color value to Scintilla's internal BGR format. Always use this when specifying colors.
+
+```lua
+local red   = rgb(0xFF0000)
+local green = rgb(0x008000)
+local blue  = rgb(0x0000FF)
+```
+
+### `SetLanguage(name)`
+
+Applies a language definition to the current editor. Sets indentation preferences, styles, keywords, properties, and the fold margin.
+
+```lua
+SetLanguage("Python")
+SetLanguage("C++")
+```
+
+`SetLanguage` respects the `skip_tabs` and `skip_tabwidth` Lua globals set by the EditorConfig decorator, so EditorConfig-managed indentation is not overridden.
+
+### `SetStyle(L)`
+
+Applies only the styles, keywords, and properties from a language table `L` to the current editor, without changing indentation settings. Called internally by `SetLanguage`.
+
+```lua
+-- Apply CSS styles on top of whatever is already loaded
+SetStyle(languages["CSS"])
+```
+
+### `DetectLanguageFromContents(contents)`
+
+Tests the `first_line` patterns of every language against `contents` and returns the name of the first matching language, or `"Text"` if none match.
+
+```lua
+local lang = DetectLanguageFromContents(editor:getLine(0))
+print(lang)  -- e.g. "Python" for a file starting with #!/usr/bin/env python
+```
+
+### `FilterForLanguage(name)`
+
+Returns a file dialog filter string for the given language, suitable for use in an open/save dialog. Returns `nil` if the language has no `extensions` defined.
+
+```lua
+local filter = FilterForLanguage("Python")
+-- "Python Files (*.py *.pyw)"
+```
+
+### `DialogFilters()`
+
+Returns a combined file dialog filter string for all registered languages, sorted alphabetically, with "All Files (*)" prepended.
+
+```lua
+local filters = DialogFilters()
+-- "All Files (*);; ADA Files (*.adb *.ads);; ..."
+```
+
+---
+
+## Writing your first Lua script
+
+<Steps>
+  <Step title="Open the Lua console">
+    Go to **View → Lua Console** to open the interactive console dock. The console has an input field at the bottom and an output display above it. Press **Enter** to execute a statement.
+  </Step>
+
+  <Step title="Inspect the current language">
+    Type the following in the console input to see what language is active for the current file:
+
+    ```lua
+    print(editor.LexerLanguage)
+    ```
+  </Step>
+
+  <Step title="Change a style at runtime">
+    Override a color for the current document's language. For example, to make Python keywords red:
+
+    ```lua
+    editor.StyleFore[5] = rgb(0xFF0000)
+    ```
+
+    The change takes effect immediately in the active editor.
+  </Step>
+
+  <Step title="Modify a language definition permanently">
+    To persist the change across all future files of that type, modify the `languages` table. Add this to a startup script or type it in the console:
+
+    ```lua
+    languages["Python"].styles["KEYWORDS"] = {
+        id        = 5,
+        fgColor   = rgb(0xFF0000),
+        bgColor   = rgb(0xFFFFFF),
+        fontStyle = 1,   -- bold
+    }
+    ```
+
+    This change applies to the next time `SetLanguage("Python")` runs (i.e., when the next Python file is opened or the language is re-applied).
+  </Step>
+
+  <Step title="Add custom keywords">
+    Append words to an existing language's keyword list:
+
+    ```lua
+    languages["Python"].keywords[0] = languages["Python"].keywords[0] .. " match case"
+    ```
+  </Step>
+</Steps>
+
+---
+
+## Example: detecting language from file contents
+
+```lua
+-- Read the first line of the active editor
+local firstLine = editor:getLine(0)
+
+-- Detect which language it belongs to
+local detectedLang = DetectLanguageFromContents(firstLine)
+print("Detected:", detectedLang)
+
+-- Apply it if a language was found
+if detectedLang ~= "Text" then
+    SetLanguage(detectedLang)
+end
+```
+
+---
+
+## Example: registering a new minimal language
+
+```lua
+local L = {}
+
+L.lexer = "python"   -- reuse an existing Scintilla lexer
+
+L.extensions = { "nn" }
+
+L.tabSettings = "spaces"
+L.tabSize = 4
+
+L.keywords = {
+    [0] = "begin end let in where do",
+}
+
+L.styles = {
+    ["DEFAULT"] = {
+        id      = 0,
+        fgColor = rgb(0x000000),
+        bgColor = rgb(0xFFFFFF),
+    },
+    ["KEYWORDS"] = {
+        id        = 5,
+        fgColor   = rgb(0x0000FF),
+        bgColor   = rgb(0xFFFFFF),
+        fontStyle = 1,
+    },
+}
+
+languages["MyLang"] = L
+```
+
+---
+
+## The Lua console dock
+
+The `LuaConsoleDock` is a dockable panel with two panes:
+
+- **Output** — displays the results of executed statements, `print()` output, and error messages.
+- **Input** — a single-line editor where you type Lua code. Press **Enter** to run the current line.
+
+The console maintains a command history. Use the **Up** and **Down** arrow keys in the input field to navigate previous commands.
+
+<Note>
+  The console shares the same Lua state as the rest of the application. Changes you make to `languages`, styles, or `editor` properties in the console persist for the life of the session.
+</Note>
+
+---
+
+## LuaExtension API
+
+The `LuaExtension` class is a C++ singleton that bridges the Qt application and the Lua state. It exposes three methods relevant to scripting:
+
+| Method | Description |
+|--------|-------------|
+| `RunString(s)` | Executes the Lua string `s` and returns whether it succeeded. Used internally to call Lua from C++. |
+| `OnExecute(s)` | Executes a Lua command triggered from user input (for example, the Lua console). Errors are reported to the output pane. |
+| `CallShortcut(id)` | Invokes the Lua function registered for keyboard shortcut slot `id`. |
+
+These methods are called from C++ and are not directly accessible from Lua scripts, but they define how the runtime hooks into the editor.

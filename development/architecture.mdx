@@ -1,0 +1,202 @@
+---
+title: "Architecture"
+description: "Technical overview of Notepad Next's codebase structure, key components, and design patterns."
+---
+
+Notepad Next is a cross-platform text editor built with C++20 and Qt 6. The codebase follows Qt's signal-slot model throughout, with a clear separation between the application singleton, the main window, individual editor widgets, and the various subsystems that support them.
+
+## High-level structure
+
+```
+NotepadNext/
+├── src/
+│   ├── NotepadNextApplication.{h,cpp}   # Application singleton
+│   ├── dialogs/MainWindow.{h,cpp}       # Main window
+│   ├── ScintillaNext.{h,cpp}            # Core editor widget
+│   ├── EditorManager.{h,cpp}            # Editor lifecycle management
+│   ├── DockedEditor.{h,cpp}             # Tab/docking container
+│   ├── decorators/                      # Editor behaviour extensions
+│   ├── docks/                           # Dockable side panels
+│   ├── dialogs/                         # Modal and non-modal dialogs
+│   ├── widgets/                         # Smaller reusable widgets
+│   └── scripts/                         # Lua scripts (init.lua, language defs)
+└── thirdparty/                          # Vendored and CPM-fetched dependencies
+```
+
+## Application layer
+
+### NotepadNextApplication
+
+`NotepadNextApplication` is the application singleton. It subclasses `SingleApplication` (from [itay-grudev/SingleApplication](https://github.com/itay-grudev/SingleApplication)) to enforce single-instance behaviour: if the user launches a second copy, command-line file paths are forwarded to the already-running instance via IPC and the second process exits.
+
+Key responsibilities:
+
+- Owns and initialises all application-level subsystems (`EditorManager`, `SessionManager`, `RecentFilesListManager`, `TranslationManager`, `LuaState`).
+- Parses command-line arguments with `QCommandLineParser`.
+- Detects and assigns a language to each editor on open (via content sniffing and extension matching using the embedded Lua definitions).
+- Auto-saves the session on a timer and on clean shutdown.
+- Exposes helper accessors (`getEditorManager()`, `getLuaState()`, etc.) so `MainWindow` and other components can reach shared services without global state.
+
+```cpp
+class NotepadNextApplication : public SingleApplication
+{
+    // ...
+    EditorManager *editorManager;
+    RecentFilesListManager *recentFilesListManager;
+    SessionManager *sessionManager;
+    TranslationManager *translationManager;
+    LuaState *luaState;
+    MainWindow *window;
+};
+```
+
+### MainWindow
+
+`MainWindow` is a `QMainWindow` that owns the top-level UI. It holds a `DockedEditor` widget (the tabbed editor area) and wires together the menu bar, toolbar, status bar, and dock panels. It reacts to editor-activation signals to refresh UI state (language indicator, EOL mode, cursor position, save status, etc.).
+
+`MainWindow` does not own editor instances — that responsibility belongs to `EditorManager`.
+
+### DockedEditor
+
+`DockedEditor` wraps [Qt Advanced Docking System (ADS)](https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System) to provide a tabbed, dockable container for `ScintillaNext` editor widgets. It translates ADS dock signals into the application's own `editorActivated`, `editorCloseRequested`, and `editorAdded` signals consumed by `MainWindow`.
+
+## Editor widget: ScintillaNext
+
+`ScintillaNext` is the core editor widget. It extends `ScintillaEdit` (the Qt wrapper that ships with [Scintilla](https://www.scintilla.org/)) and adds:
+
+- **File system integration** — a `BufferType` enum (`New`, `File`, `FileMissing`) tracks whether the buffer is tied to a file, and `checkFileForStateChange()` detects external modifications or deletions.
+- **BOM handling** — a `BomType` enum (`None`, `Utf8`, `Utf16LE`, `Utf16BE`) preserves byte-order marks on save.
+- **Indicator resource management** — `RangeAllocator` assigns Scintilla indicator IDs to named consumers (decorators, search, etc.) without collisions.
+- **Convenience iteration** — `forEachMatch`, `forEachMatchInRange`, and `forEachLineInSelection` template helpers reduce boilerplate in decorators and search code.
+- **Slot-based file operations** — `save()`, `saveAs()`, `saveCopyAs()`, `reload()`, `rename()`, and `moveToTrash()` are Qt slots, making them directly connectable to menu actions.
+
+```cpp
+class ScintillaNext : public ScintillaEdit
+{
+    // BufferType: New | File | FileMissing
+    // BomType:    None | Utf8 | Utf16LE | Utf16BE
+    QString languageName;
+    QByteArray languageSingleLineComment;
+    // ...
+};
+```
+
+## Application-level subsystems
+
+<CardGroup cols={2}>
+  <Card title="EditorManager" icon="files">
+    Creates and tracks all `ScintillaNext` instances. Responsible for applying default settings from `ApplicationSettings` to new editors, auto-detecting EOL mode, and emitting `editorCreated` / `editorClosed` signals. Holds weak `QPointer` references to avoid use-after-free.
+  </Card>
+  <Card title="SessionManager" icon="floppy-disk">
+    Saves and restores the open editor set across restarts. Supports three file categories: `SavedFile` (files on disk), `UnsavedFile` (new buffers with content), and `TempFile` (temporary session copies). Persists view state (scroll position, cursor) alongside file paths.
+  </Card>
+  <Card title="LuaState + LuaExtension" icon="code">
+    Embeds a Lua 5.x interpreter (`lua_State` wrapper in `LuaState`). `LuaExtension` bridges the Lua environment to the C++ editor API, allowing `init.lua` and language-definition scripts in `src/scripts/` to configure syntax highlighting, auto-completion lists, comment strings, and file-type associations.
+  </Card>
+  <Card title="MacroManager + MacroRecorder" icon="circle-dot">
+    `MacroRecorder` listens to Scintilla `SCN_MACRORECORD` notifications and assembles `MacroStep` objects into a `Macro`. `MacroManager` manages the recorder lifecycle, stores named macros, and handles replay via `replayCurrentMacro()`. Macros are persisted in `QSettings`.
+  </Card>
+  <Card title="RecentFilesListManager" icon="clock-rotate-left">
+    Maintains the ordered list of recently opened file paths. Builds the dynamic **File → Recent Files** submenu via `RecentFilesListMenuBuilder` and persists the list in `QSettings`.
+  </Card>
+  <Card title="TranslationManager" icon="language">
+    Loads Qt `.qm` translation files at startup based on the system locale. Translation source strings live in `i18n/NotepadNext_en.ts` and are synchronised to other languages via [Crowdin](https://crowdin.com/).
+  </Card>
+</CardGroup>
+
+## Decorator pattern
+
+Editor behaviours are implemented as `EditorDecorator` subclasses. Each decorator is a `QObject` attached to a `ScintillaNext` instance. It receives `notify()` calls forwarded from Scintilla's notification mechanism and can enable or disable itself independently.
+
+```cpp
+class EditorDecorator : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool enabled READ isEnabled WRITE setEnabled NOTIFY stateChanged)
+public:
+    explicit EditorDecorator(ScintillaNext *editor);
+    virtual void notify(const Scintilla::NotificationData *pscn) = 0;
+    // ...
+protected:
+    ScintillaNext *editor;
+    bool enabled = false;
+};
+```
+
+The following decorators ship with Notepad Next:
+
+| Decorator | Behaviour |
+|-----------|-----------|
+| `AutoCompletion` | Shows word-completion popups based on document contents |
+| `AutoIndentation` | Replicates the indentation of the previous line on Enter |
+| `BetterMultiSelection` | Improves multi-caret editing ergonomics |
+| `BookMarkDecorator` | Manages per-line bookmark markers |
+| `BraceMatch` | Highlights matching brackets, parentheses, and braces |
+| `EditorConfigAppDecorator` | Applies [EditorConfig](https://editorconfig.org/) rules to the editor |
+| `HighlightedScrollBar` | Paints search-hit and bookmark positions on the scroll bar |
+| `HTMLAutoCompleteDecorator` | Closes HTML tags automatically |
+| `LineNumbers` | Controls the line-number margin |
+| `MarkerAppDecorator` | Manages application-level Scintilla markers |
+| `SmartHighlighter` | Highlights all occurrences of the word under the cursor |
+| `SurroundSelection` | Wraps a selection with matching quote or bracket pairs |
+| `URLFinder` | Detects and hot-links URLs in document text |
+| `ApplicationDecorator` | Base decorator wired to the application-level event loop |
+
+## Dock panels
+
+Dock panels are `QWidget` subclasses placed in ADS dock containers. They are created by `MainWindow` and interact with the rest of the application through signals and slots.
+
+| Panel | Purpose |
+|-------|---------|
+| `FileListDock` | Lists all open editors with their file names |
+| `FolderAsWorkspaceDock` | Displays a directory tree for the chosen workspace folder |
+| `SearchResultsDock` | Shows results from Find in Files searches |
+| `LuaConsoleDock` | Interactive Lua REPL for scripting and debugging |
+| `EditorInspectorDock` | Displays low-level Scintilla properties of the active editor |
+| `LanguageInspectorDock` | Shows the lexer tokens and styles for the cursor position |
+| `DebugLogDock` | Streams internal debug messages from `DebugManager` |
+
+## Dialogs
+
+| Dialog | Purpose |
+|--------|---------|
+| `FindReplaceDialog` | Full-featured find/replace with regex, incremental search, and find-in-files |
+| `PreferencesDialog` | Application and editor settings UI |
+| `MacroEditorDialog` | Edit the steps of a recorded macro |
+| `MacroRunDialog` | Run a macro a specified number of times |
+| `MacroSaveDialog` | Assign a name to the current unsaved macro |
+| `ColumnEditorDialog` | Insert or fill column-aligned text across multiple lines |
+
+## Language definitions
+
+Language support (syntax highlighting rules, comment strings, auto-completion word lists, file-extension associations) is defined in Lua scripts loaded from `src/scripts/`. The entry point is `init.lua`, which is executed at startup by `LuaState`. Each language script calls into the Scintilla API through `LuaExtension` to configure the appropriate Lexilla lexer.
+
+## Third-party dependencies
+
+Dependencies are fetched at CMake configure time via CPM.cmake and stored in `.cpm-cache/`. Scintilla, Lexilla, Lua, and uchardet are vendored locally in `thirdparty/`.
+
+| Library | Source | Role |
+|---------|--------|------|
+| [Scintilla](https://www.scintilla.org/) | `thirdparty/scintilla/` | Core editing component (syntax highlighting, selection, undo) |
+| [Lexilla](https://www.scintilla.org/Lexilla.html) | `thirdparty/lexilla/` | Collection of language lexers for Scintilla |
+| [Lua](https://www.lua.org/) | `thirdparty/lua/` | Embedded scripting engine |
+| [uchardet](https://github.com/BYVoid/uchardet) | `thirdparty/uchardet/` | Encoding detection for opened files |
+| [Qt Advanced Docking System](https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System) | CPM | Tabbed/dockable editor area |
+| [QSimpleUpdater](https://github.com/alex-spataru/QSimpleUpdater) | CPM | In-app update checker |
+| [SingleApplication](https://github.com/itay-grudev/SingleApplication) | CPM | Single-instance enforcement with IPC |
+| [editorconfig-core-qt](https://github.com/editorconfig/editorconfig-core-qt) | CPM | EditorConfig file parsing |
+
+## Qt modules
+
+```cmake
+find_package(Qt6 REQUIRED COMPONENTS
+    Core
+    Gui
+    Widgets
+    Network        # Used by QSimpleUpdater for update checks
+    PrintSupport   # Print and print-preview support
+    Core5Compat    # Qt 5 compatibility layer required by some dependencies
+)
+```
+
+`LinguistTools` is additionally required at build time to compile `.ts` translation files into binary `.qm` resources.

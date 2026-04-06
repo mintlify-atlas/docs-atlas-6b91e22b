@@ -1,0 +1,206 @@
+---
+title: "Themes and styles"
+description: "Understand how syntax highlighting colors are defined in Lua language files and how to override them for your own theme."
+---
+
+Notepad Next's syntax highlighting is driven entirely by Lua. Each language is a Lua module in the `languages/` directory that returns a table describing its styles, keywords, and Scintilla properties. There is no separate theme file — colors live alongside language definitions and can be overridden at runtime.
+
+---
+
+## How styles work
+
+When Notepad Next opens a file and detects its language, it calls `SetLanguage(name)` from `init.lua`. This function reads the language table and applies each style entry to the Scintilla editor via the `editor` global object.
+
+```lua
+function SetStyle(L)
+    if L.styles then
+        for _, style in pairs(L.styles) do
+            editor.StyleFore[style.id] = style.fgColor
+            editor.StyleBack[style.id] = style.bgColor
+
+            if style.fontStyle then
+                editor.StyleBold[style.id]      = (style.fontStyle & 1 == 1)
+                editor.StyleItalic[style.id]    = (style.fontStyle & 2 == 2)
+                editor.StyleUnderline[style.id] = (style.fontStyle & 4 == 4)
+                editor.StyleEOLFilled[style.id] = (style.fontStyle & 8 == 8)
+            end
+        end
+    end
+    -- also applies keywords and properties...
+end
+```
+
+Each entry in the `styles` table maps a human-readable name to a style ID, foreground color, background color, and optional font style flags.
+
+---
+
+## Style table structure
+
+A style entry in a language file looks like this:
+
+```lua
+["COMMENT"] = {
+    id        = 1,          -- Scintilla style ID for this lexer token
+    fgColor   = rgb(0x008000),  -- foreground color
+    bgColor   = rgb(0xFFFFFF),  -- background color
+    fontStyle = 1,          -- optional: bitmask of font style flags
+}
+```
+
+### Font style flags
+
+The `fontStyle` field is a bitmask. Combine values by adding them.
+
+| Flag | Value | Effect |
+|------|-------|--------|
+| Bold | `1` | Renders text in bold |
+| Italic | `2` | Renders text in italic |
+| Underline | `4` | Underlines the text |
+| EOL filled | `8` | Extends the background color to the end of the line |
+
+**Example:** `fontStyle = 3` means bold and italic; `fontStyle = 7` means bold, italic, and underlined.
+
+---
+
+## The `rgb()` helper
+
+Notepad Next uses Scintilla's BGR color format internally. The `rgb()` helper defined in `init.lua` converts a standard `0xRRGGBB` hex value to the BGR format Scintilla expects:
+
+```lua
+function rgb(x)
+    return ((x & 0xFF) << 16) | (x & 0xFF00) | ((x & 0xFF0000) >> 16)
+end
+```
+
+Always use `rgb()` when specifying colors. Pass the color in standard web `0xRRGGBB` notation:
+
+```lua
+fgColor = rgb(0xFF0000)  -- red
+fgColor = rgb(0x008000)  -- green
+fgColor = rgb(0x0000FF)  -- blue
+fgColor = rgb(0xFFFFFF)  -- white
+fgColor = rgb(0x000000)  -- black
+```
+
+---
+
+## Real example: C++ language styles
+
+The built-in C++ language definition (`src/languages/cpp.lua`) defines styles like these:
+
+```lua
+L.styles = {
+    ["INSTRUCTION WORD"] = {
+        id        = 5,
+        fgColor   = rgb(0x0000FF),   -- blue
+        bgColor   = rgb(0xFFFFFF),
+        fontStyle = 1,               -- bold
+    },
+    ["COMMENT"] = {
+        id      = 1,
+        fgColor = rgb(0x008000),     -- green
+        bgColor = rgb(0xFFFFFF),
+    },
+    ["STRING"] = {
+        id      = 6,
+        fgColor = rgb(0x808080),     -- grey
+        bgColor = rgb(0xFFFFFF),
+    },
+    -- ...
+}
+```
+
+---
+
+## Overriding styles for a custom theme
+
+You do not need to modify the built-in language files to change colors. Instead, patch the language table after `init.lua` loads it. Place overrides in a user-level Lua script that runs at startup.
+
+### Example: making C++ comments dark blue and italic
+
+```lua
+-- Override the C++ COMMENT style
+languages["C++"].styles["COMMENT"] = {
+    id        = 1,
+    fgColor   = rgb(0x00008B),  -- dark blue
+    bgColor   = rgb(0xFFFFFF),
+    fontStyle = 2,              -- italic
+}
+
+-- Override the C++ COMMENT LINE style
+languages["C++"].styles["COMMENT LINE"] = {
+    id        = 2,
+    fgColor   = rgb(0x00008B),
+    bgColor   = rgb(0xFFFFFF),
+    fontStyle = 2,
+}
+```
+
+### Example: dark background theme for Python
+
+```lua
+local dark = rgb(0x1E1E1E)
+local white = rgb(0xD4D4D4)
+
+languages["Python"].styles["DEFAULT"]     = { id = 0,  fgColor = white,         bgColor = dark }
+languages["Python"].styles["COMMENTLINE"] = { id = 1,  fgColor = rgb(0x6A9955), bgColor = dark }
+languages["Python"].styles["STRING"]      = { id = 3,  fgColor = rgb(0xCE9178), bgColor = dark }
+languages["Python"].styles["KEYWORDS"]    = { id = 5,  fgColor = rgb(0x569CD6), bgColor = dark, fontStyle = 1 }
+languages["Python"].styles["NUMBER"]      = { id = 2,  fgColor = rgb(0xB5CEA8), bgColor = dark }
+```
+
+<Tip>
+  Style overrides take effect the next time the language is applied to an editor. To see them immediately without reopening the file, use the Lua console to call `SetLanguage("Python")` on the current editor.
+</Tip>
+
+---
+
+## Lexer and style IDs
+
+Style IDs are specific to each Scintilla lexer. The lexer used by a language is set via the `L.lexer` field:
+
+```lua
+L.lexer = "cpp"    -- uses the Scintilla CPP lexer
+L.lexer = "python" -- uses the Scintilla Python lexer
+```
+
+Multiple language definitions can share the same lexer (for example, both `C` and `C++` use `"cpp"`). Style IDs and what they represent are defined by Scintilla's lexer source; see the Scintilla documentation for the complete list per lexer.
+
+---
+
+## EditorConfig support
+
+Notepad Next includes the `EditorConfigAppDecorator`, which reads `.editorconfig` files and applies per-directory editor settings automatically when a file is opened. This is separate from syntax-highlight theming and controls indentation and line endings.
+
+Supported `.editorconfig` properties:
+
+| Property | Effect |
+|----------|--------|
+| `indent_style = tab \| space` | Sets whether tabs or spaces are used for indentation |
+| `indent_size = N` | Sets the indentation width |
+| `tab_width = N` | Sets the visual tab stop width |
+| `end_of_line = lf \| cr \| crlf` | Sets the line ending mode |
+| `trim_trailing_whitespace = true` | Strips trailing whitespace on save |
+| `insert_final_newline = true \| false` | Ensures or removes a trailing newline on save |
+
+<Note>
+  EditorConfig settings for `indent_style` and `tab_width` take precedence over the language definition's `tabSettings` and `tabSize` values when present. Notepad Next sets the `skip_tabs` and `skip_tabwidth` Lua globals to prevent the language loader from overriding EditorConfig values.
+</Note>
+
+Place a `.editorconfig` file in your project directory or any parent directory. Notepad Next searches upward from the file's location following the standard EditorConfig lookup rules.
+
+```ini
+# .editorconfig
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+end_of_line = lf
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+[*.go]
+indent_style = tab
+tab_width = 4
+```

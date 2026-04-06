@@ -1,0 +1,55 @@
+---
+title: "Introduction"
+description: "Notepad Next is a cross-platform reimplementation of Notepad++ built with Qt6 and C++."
+---
+
+Notepad Next is an open-source text editor that reimplements [Notepad++](https://notepad-plus-plus.org/) for Windows, Linux, and macOS. It is written in C++ using the Qt6 framework and the Scintilla editing component.
+
+The project is currently at version **0.13**. The application is stable and usable for everyday editing tasks, but should not be considered safe for critically important work. There are known bugs and some features are only partially implemented.
+
+<Note>
+  Pull requests and bug reports are welcome. See the [GitHub repository](https://github.com/dail8859/NotepadNext) to contribute.
+</Note>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Syntax highlighting" icon="highlighter">
+    Automatic language detection from file extension and file contents, with syntax highlighting for a wide range of programming and markup languages.
+  </Card>
+  <Card title="Find and replace" icon="magnifying-glass">
+    Full find and replace dialog with support for regular expressions, find in files, and a dedicated search results panel.
+  </Card>
+  <Card title="Macro recording" icon="circle-dot">
+    Record keystroke sequences, save named macros, and replay them once or multiple times to automate repetitive editing tasks.
+  </Card>
+  <Card title="Lua scripting" icon="code">
+    Extend and automate the editor using the built-in Lua scripting engine. Scripts can interact with the editor through the Scintilla API.
+  </Card>
+  <Card title="Multi-tab editing" icon="table-columns">
+    Open multiple files in tabs within a single window. Close individual tabs, close all tabs, or close all tabs to the left or right.
+  </Card>
+  <Card title="Session management" icon="floppy-disk">
+    Automatically saves and restores open files, including unsaved buffers, across application restarts.
+  </Card>
+  <Card title="Folder as workspace" icon="folder-open">
+    Open a directory as a workspace to browse and open files from a folder tree panel.
+  </Card>
+  <Card title="Auto-completion" icon="wand-magic-sparkles">
+    Word completion suggestions drawn from the current document as you type.
+  </Card>
+  <Card title="EditorConfig support" icon="file-code">
+    Automatically applies indentation style, end-of-line format, trailing whitespace trimming, and final newline settings from `.editorconfig` files.
+  </Card>
+  <Card title="Code folding" icon="angles-down">
+    Fold and unfold code blocks by level, individually or all at once, to focus on the parts of a file you are working on.
+  </Card>
+</CardGroup>
+
+## Platform support
+
+Notepad Next runs on Windows, Linux, and macOS. Packages are available for each platform through the official [release page](https://github.com/dail8859/NotepadNext/releases) as well as common package managers.
+
+## License
+
+Notepad Next is released under the [GNU General Public License version 3](https://www.gnu.org/licenses/gpl-3.0.txt) (GPL-3.0).
